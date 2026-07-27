@@ -1,26 +1,58 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #faf6f0;
+  --foreground: #1a1a2e;
+  --primary: #059669;
+  --primary-light: #d1fae5;
+  --secondary: #1e3a5f;
+  --accent: #d4a574;
+  --card-bg: #ffffff;
+  --border: #e5e7eb;
+  --text-dim: #6b7280;
+  --text-muted: #9ca3af;
+  --danger: #ef4444;
+  --danger-bg: #fef2f2;
+  --warning: #eab308;
+  --warning-bg: #fefce8;
+  --success: #22c55e;
+  --success-bg: #f0fdf4;
+  --nav-bg: #ffffff;
+  --hover: #f3f4f6;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+[data-theme="dark"] {
+  --background: #0f0f1a;
+  --foreground: #e0e0f0;
+  --card-bg: #161b22;
+  --border: #30363d;
+  --text-dim: #8b949e;
+  --text-muted: #6b7280;
+  --primary-light: #064e3b;
+  --danger-bg: #450a0a;
+  --warning-bg: #451a03;
+  --success-bg: #052e16;
+  --nav-bg: #161b22;
+  --hover: #1c2333;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: 'Inter', sans-serif;
+  transition: background 0.3s, color 0.3s;
+}
+
+.quran-text {
+  font-family: 'Amiri', serif;
+  line-height: 2;
+}
+
+/* Mobile responsive */
+@media (max-width: 640px) {
+  .quran-text {
+    font-size: 20px !important;
+  }
+  h1 { font-size: 22px !important; }
+  h2 { font-size: 18px !important; }
 }
