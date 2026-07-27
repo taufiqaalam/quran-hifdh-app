@@ -56,3 +56,50 @@ body {
   h1 { font-size: 22px !important; }
   h2 { font-size: 18px !important; }
 }
+
+/* Teacher animations */
+@keyframes teacher-idle {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes teacher-glow-success {
+  0%, 100% { box-shadow: 0 0 8px rgba(34, 197, 94, 0.3); }
+  50% { box-shadow: 0 0 20px rgba(34, 197, 94, 0.5); }
+}
+
+@keyframes teacher-glow-attention {
+  0%, 100% { box-shadow: 0 0 8px rgba(234, 179, 8, 0.3); }
+  50% { box-shadow: 0 0 20px rgba(234, 179, 8, 0.5); }
+}
+
+@keyframes teacher-glow-welcome {
+  0%, 100% { box-shadow: 0 0 8px rgba(5, 150, 105, 0.2); }
+  50% { box-shadow: 0 0 16px rgba(5, 150, 105, 0.4); }
+}
+
+.teacher-idle {
+  animation: teacher-idle 3s ease-in-out infinite;
+}
+
+.teacher-glow-success {
+  animation: teacher-glow-success 2s ease-in-out infinite;
+}
+
+.teacher-glow-attention {
+  animation: teacher-glow-attention 2s ease-in-out infinite;
+}
+
+.teacher-glow-welcome {
+  animation: teacher-glow-welcome 3s ease-in-out infinite;
+}
+
+@media (max-width: 420px) {
+  .virtual-teacher {
+    max-width: 100% !important;
+  }
+  .virtual-teacher .teacher-bubble {
+    font-size: 13px !important;
+    padding: 10px 12px !important;
+  }
+}

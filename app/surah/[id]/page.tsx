@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { getSurah, type Surah } from '@/lib/quran-data'
 import { getAyahProgress } from '@/lib/store'
+import VirtualTeacher from '@/components/teacher/VirtualTeacher'
 import Link from 'next/link'
 
 interface AyahProgress {
@@ -48,6 +49,11 @@ export default function SurahPage() {
       <Link href="/" style={{ color: '#059669', textDecoration: 'none', fontSize: 14, display: 'block', marginBottom: 16 }}>
         ← Back to Dashboard
       </Link>
+
+      <VirtualTeacher
+        state={stats.memorised > 0 ? 'ready_to_begin' : 'welcome'}
+        contextOverride={{ lastSurahId: surahId, lastAyahNumber: stats.memorised + 1, totalSessions: 0 }}
+      />
 
       <div style={{ background: 'white', borderRadius: 12, padding: 24, border: '1px solid #e5e7eb', marginBottom: 24 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>

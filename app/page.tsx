@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react'
 import { getAllSurahs, type SurahMeta } from '@/lib/quran-data'
 import { getStats, getStreak, getTotalSessions } from '@/lib/store'
+import VirtualTeacher from '@/components/teacher/VirtualTeacher'
+import TodaysLessonCard from '@/components/lesson/TodaysLessonCard'
 import Link from 'next/link'
 
 export default function Dashboard() {
@@ -36,7 +38,23 @@ export default function Dashboard() {
         <h1 style={{ fontSize: 28, fontWeight: 800, marginBottom: 4 }}>بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</h1>
         <p style={{ color: 'var(--text-dim)', fontSize: 14 }}>Your Quran memorisation journey</p>
       </div>
+      <TodaysLessonCard />
+      <VirtualTeacher
+        state={streak > 0 && streak < 3 ? 'ready_to_begin' : streak >= 3 ? 'returning_after_absence' : (totalSessions === 0 ? 'welcome' : 'ready_to_begin')}
+        showAction={true}
+        actionLabel="🎤 Begin Today's Lesson"
+        onAction={() => window.location.href = '/lesson'}
+        contextOverride={{
+          streak,
+          ayatCompletedToday: 0,
+          weakAyahCount: 0,
+          totalMemorised: stats.memorised,
+          averageAccuracy: stats.averageAccuracy,
+          totalSessions,
+        }}
+      />
 
+      {/* Top Row: Streak + Stats */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 12, marginBottom: 24 }}>
         <StreakCard streak={streak} />
         <StatCard label="Sessions" value={totalSessions.toString()} color="var(--secondary)" />

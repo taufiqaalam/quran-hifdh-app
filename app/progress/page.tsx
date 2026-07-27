@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { getAyahProgress, getStats, getStreak, exportCSV } from '@/lib/store'
+import VirtualTeacher from '@/components/teacher/VirtualTeacher'
 import Link from 'next/link'
 
 interface ProgressItem {
@@ -36,6 +37,16 @@ export default function ProgressPage() {
 
   return (
     <div>
+      <VirtualTeacher
+        state={needReview > 0 ? 'needs_practice' : stats.total > 0 ? 'ready_to_begin' : 'welcome'}
+        contextOverride={{
+          streak,
+          weakAyahCount: needReview,
+          totalMemorised: stats.memorised,
+          averageAccuracy: stats.averageAccuracy,
+        }}
+      />
+
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
         <h1 style={{ fontSize: 24, fontWeight: 800 }}>📊 Progress</h1>
         {progress.length > 0 && (

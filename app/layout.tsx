@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Amiri, Inter } from "next/font/google";
 import "./globals.css";
 import ClientLayout from "./client-layout";
+import { AuthProvider } from "@/lib/supabase/auth-context";
 
 const amiri = Amiri({
   weight: ["400", "700"],
@@ -27,7 +28,9 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${amiri.variable} ${inter.variable}`}>
       <body>
-        <ClientLayout>{children}</ClientLayout>
+        <AuthProvider>
+          <ClientLayout>{children}</ClientLayout>
+        </AuthProvider>
       </body>
     </html>
   );

@@ -4,6 +4,8 @@ import { Suspense, useEffect, useState, useRef, useCallback } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { getAyah, getAllSurahs, type SurahMeta, type Ayah } from '@/lib/quran-data'
 import { saveAyahProgress, addSession } from '@/lib/store'
+import VirtualTeacher from '@/components/teacher/VirtualTeacher'
+import type { TeacherState } from '@/lib/teacher/types'
 import Link from 'next/link'
 
 interface Feedback {
@@ -50,6 +52,21 @@ function ReciteContent() {
   }, [selectedSurah, selectedAyah])
 
   const ayahCount = (surahs.find(s => s.id === parseInt(selectedSurah))?.ayahCount) || 0
+
+  // Derive teacher state
+  const teacherState: TeacherState = sessionComplete
+    ? 'session_complete'
+    : verifying || transcribing
+    ? 'processing'
+    : recording
+    ? 'listening'
+    : feedback && feedback.accuracy >= 80
+    ? 'correct'
+    : feedback && feedback.accuracy >= 50
+    ? 'minor_mistakes'
+    : feedback
+    ? 'needs_practice'
+    : 'ready_to_begin'
 
   // Audio level meter
   const updateLevel = useCallback(() => {
@@ -178,6 +195,19 @@ function ReciteContent() {
       </Link>
 
       <h1 style={{ fontSize: 24, fontWeight: 800, marginBottom: 20 }}>🎤 Recite & Verify</h1>
+
+      <VirtualTeacher
+        state={teacherState}
+        noAnimation={recording}
+        contextOverride={{
+          streak: 0,
+          lastSurahId: parseInt(selectedSurah),
+          lastAyahNumber: parseInt(selectedAyah),
+          lastAccuracy: feedback?.accuracy ?? null,
+          ayatCompletedToday: sessionAyatCount,
+          weakAyahCount: 0,
+        }}
+      />
 
       {/* Selectors */}
       <div style={{ display: 'flex', gap: 12, marginBottom: 20, flexWrap: 'wrap' }}>

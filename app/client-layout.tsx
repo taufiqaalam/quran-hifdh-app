@@ -35,8 +35,10 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         </Link>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
           <Link href="/" style={{ color: 'var(--foreground)', textDecoration: 'none', fontSize: 14 }}>Dashboard</Link>
+          <Link href="/lesson" style={{ color: 'var(--foreground)', textDecoration: 'none', fontSize: 14 }}>Lesson</Link>
           <Link href="/recite" style={{ color: 'var(--foreground)', textDecoration: 'none', fontSize: 14 }}>Recite</Link>
           <Link href="/progress" style={{ color: 'var(--foreground)', textDecoration: 'none', fontSize: 14 }}>Progress</Link>
+          <Link href="/account" style={{ color: 'var(--foreground)', textDecoration: 'none', fontSize: 14 }}>Account</Link>
           <button onClick={() => setTheme(t => t === 'light' ? 'dark' : 'light')} style={{
             background: 'var(--card-bg)', border: '1px solid var(--border)',
             borderRadius: 6, padding: '4px 10px', cursor: 'pointer',
