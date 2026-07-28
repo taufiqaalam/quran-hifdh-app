@@ -95,6 +95,21 @@ Never commit `.env.local`, service-role keys, Stripe secrets or API keys.
 
 For the complete product guide, open `/how-it-works` in the application.
 
+## Audio and microphone troubleshooting
+
+- Reference audio needs an internet connection. The player first uses the
+  full-sūrah timed source for word highlighting and automatically falls back to
+  per-āyah audio when that source is unavailable.
+- Microphone recording works on `localhost` or HTTPS. If recording does not
+  start, allow microphone access for the site and reload the page.
+- A recording is checked automatically after **Stop**. Keep the browser tab open
+  until the transcript and textual result appear.
+- Live transcription requires a valid server-side `OPENAI_API_KEY`. Never expose
+  that key through a `NEXT_PUBLIC_` environment variable.
+- If a result is unexpectedly low, open **What the app heard**. Background noise
+  or a partial recording can produce an incomplete transcript; retry in a quiet
+  place and keep the microphone close.
+
 ## Useful commands
 
 ```bash

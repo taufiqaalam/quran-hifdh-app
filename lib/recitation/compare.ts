@@ -60,8 +60,19 @@ const NON_ARABIC = /[^\u0621-\u063A\u0641-\u064A]/g
 const MAX_REPORTED_WORDS = 12
 const MAX_REPORTED_MISMATCHES = 8
 const MAX_ALIGNMENT_CELLS = 45_000_000
+const MAX_SEGMENTATION_DRIFT = 64
 const LEADING_BASMALA =
   /^\uFEFF?بِسْمِ\s+[ٱا]للَّهِ\s+[ٱا]لرَّحْمَٰنِ\s+[ٱا]لرَّحِيمِ\s*/
+const BASMALA_WORDS = ['بسم', 'الله', 'الرحمن', 'الرحيم']
+const ASR_WORD_EQUIVALENTS: Record<string, string[]> = {
+  عم: ['عما', 'عنما'],
+  عما: ['عم', 'عنما'],
+  مم: ['مما', 'منما'],
+  مما: ['مم', 'منما'],
+  فيم: ['فيما'],
+  فيما: ['فيم'],
+  الا: ['انلا'],
+}
 
 export function stripLeadingBasmala(text: string): string {
   return text.replace(LEADING_BASMALA, '').trim()
@@ -85,7 +96,9 @@ export function normaliseArabicWord(word: string): string {
 export function normaliseArabicVariants(word: string): string[] {
   const withoutDaggerAlif = normaliseArabicWord(word)
   const withDaggerAlifExpanded = normaliseArabicLetters(word.replace(/\u0670/g, 'ا'))
-  return [...new Set([withoutDaggerAlif, withDaggerAlifExpanded])].filter(Boolean)
+  const baseVariants = [withoutDaggerAlif, withDaggerAlifExpanded]
+  const asrVariants = baseVariants.flatMap(variant => ASR_WORD_EQUIVALENTS[variant] ?? [])
+  return [...new Set([...baseVariants, ...asrVariants])].filter(Boolean)
 }
 
 function tokeniseArabic(text: string, ayahNumber: number | null = null): ArabicToken[] {
@@ -102,6 +115,36 @@ function tokeniseArabic(text: string, ayahNumber: number | null = null): ArabicT
 
 function tokensMatch(expected: ArabicToken, heard: ArabicToken): boolean {
   return expected.variants.some(variant => heard.variants.includes(variant))
+}
+
+function oneTokenMatchesTwo(
+  single: ArabicToken,
+  first: ArabicToken,
+  second: ArabicToken,
+): boolean {
+  return single.variants.some(singleVariant =>
+    first.variants.some(firstVariant =>
+      second.variants.some(secondVariant => singleVariant === firstVariant + secondVariant),
+    ),
+  )
+}
+
+function twoTokensMatchOne(
+  first: ArabicToken,
+  second: ArabicToken,
+  single: ArabicToken,
+): boolean {
+  return single.variants.some(singleVariant =>
+    first.variants.some(firstVariant =>
+      second.variants.some(secondVariant => firstVariant + secondVariant === singleVariant),
+    ),
+  )
+}
+
+function startsWithBasmala(tokens: ArabicToken[]): boolean {
+  return BASMALA_WORDS.every(
+    (word, index) => tokens[index]?.variants.includes(word),
+  )
 }
 
 function getExpectedTokens(correctText: string, passages: PassageInput[]): ArabicToken[] {
@@ -128,6 +171,7 @@ function alignTokens(expected: ArabicToken[], heard: ArabicToken[]): AlignmentSt
   }
 
   const operations = new Uint8Array(cells)
+  let twoRowsBack = new Uint32Array(columns)
   let previous = new Uint32Array(columns)
   let current = new Uint32Array(columns)
 
@@ -146,8 +190,45 @@ function alignTokens(expected: ArabicToken[], heard: ArabicToken[]): AlignmentSt
       const omissionCost = previous[column] + 1
       const insertionCost = current[column - 1] + 1
       const index = row * columns + column
+      const withinSegmentationBand = Math.abs(row - column) <= MAX_SEGMENTATION_DRIFT
+      const heardSplitCost =
+        withinSegmentationBand
+        && column >= 2
+        && oneTokenMatchesTwo(
+          expected[row - 1],
+          heard[column - 2],
+          heard[column - 1],
+        )
+          ? previous[column - 2]
+          : Number.POSITIVE_INFINITY
+      const expectedJoinCost =
+        withinSegmentationBand
+        && row >= 2
+        && expected[row - 2].ayahNumber === expected[row - 1].ayahNumber
+        && twoTokensMatchOne(
+          expected[row - 2],
+          expected[row - 1],
+          heard[column - 1],
+        )
+          ? twoRowsBack[column - 1]
+          : Number.POSITIVE_INFINITY
 
-      if (diagonalCost <= omissionCost && diagonalCost <= insertionCost) {
+      if (
+        heardSplitCost <= diagonalCost
+        && heardSplitCost <= omissionCost
+        && heardSplitCost <= insertionCost
+        && heardSplitCost <= expectedJoinCost
+      ) {
+        current[column] = heardSplitCost
+        operations[index] = 3
+      } else if (
+        expectedJoinCost <= diagonalCost
+        && expectedJoinCost <= omissionCost
+        && expectedJoinCost <= insertionCost
+      ) {
+        current[column] = expectedJoinCost
+        operations[index] = 4
+      } else if (diagonalCost <= omissionCost && diagonalCost <= insertionCost) {
         current[column] = diagonalCost
         operations[index] = 0
       } else if (omissionCost <= insertionCost) {
@@ -159,7 +240,8 @@ function alignTokens(expected: ArabicToken[], heard: ArabicToken[]): AlignmentSt
       }
     }
 
-    const swap = previous
+    const swap = twoRowsBack
+    twoRowsBack = previous
     previous = current
     current = swap
   }
@@ -170,6 +252,43 @@ function alignTokens(expected: ArabicToken[], heard: ArabicToken[]): AlignmentSt
 
   while (row > 0 || column > 0) {
     const operation = operations[row * columns + column]
+
+    if (row > 0 && column > 1 && operation === 3) {
+      const expectedToken = expected[row - 1]
+      reversed.push({
+        type: 'matched',
+        expected: expectedToken,
+        heard: {
+          display: `${heard[column - 2].display} ${heard[column - 1].display}`,
+          normalised: heard[column - 2].normalised + heard[column - 1].normalised,
+          variants: [],
+          ayahNumber: null,
+        },
+        ayahNumber: expectedToken.ayahNumber,
+      })
+      row -= 1
+      column -= 2
+      continue
+    }
+
+    if (row > 1 && column > 0 && operation === 4) {
+      const heardToken = heard[column - 1]
+      reversed.push({
+        type: 'matched',
+        expected: expected[row - 1],
+        heard: heardToken,
+        ayahNumber: expected[row - 1].ayahNumber,
+      })
+      reversed.push({
+        type: 'matched',
+        expected: expected[row - 2],
+        heard: heardToken,
+        ayahNumber: expected[row - 2].ayahNumber,
+      })
+      row -= 2
+      column -= 1
+      continue
+    }
 
     if (row > 0 && column > 0 && operation === 0) {
       const expectedToken = expected[row - 1]
@@ -218,13 +337,16 @@ export function compareArabicWords(
   passages: PassageInput[] = [],
 ): ComparedWords {
   const expected = getExpectedTokens(correctText, passages)
-  const heard = tokeniseArabic(recitedText)
+  let heard = tokeniseArabic(recitedText)
 
   if (expected.length === 0) {
     throw new Error('The selected Qur’an passage does not contain comparable Arabic words.')
   }
   if (heard.length === 0) {
     throw new Error('No Arabic words were detected in the recording. Try again in a quieter place.')
+  }
+  if (!startsWithBasmala(expected) && startsWithBasmala(heard)) {
+    heard = heard.slice(BASMALA_WORDS.length)
   }
 
   const alignment = alignTokens(expected, heard)
@@ -237,6 +359,7 @@ export function compareArabicWords(
   const perAyah = new Map<number, { matched: number; total: number; mismatches: number }>()
   const insertedByAyah = new Map<number, number>()
   let mismatchCount = 0
+  let insertionCount = 0
 
   for (const step of alignment) {
     if (step.expected?.ayahNumber !== null && step.expected?.ayahNumber !== undefined) {
@@ -267,6 +390,7 @@ export function compareArabicWords(
     }
 
     mismatchCount += 1
+    if (step.type === 'inserted') insertionCount += 1
     if (step.ayahNumber !== null) affectedAyat.add(step.ayahNumber)
 
     if (step.expected) {
@@ -311,7 +435,9 @@ export function compareArabicWords(
   })
 
   return {
-    accuracy: Math.round((correctWords.length / Math.max(expected.length, heard.length, 1)) * 100),
+    accuracy: Math.round(
+      (correctWords.length / Math.max(expected.length + insertionCount, 1)) * 100,
+    ),
     correctWords,
     wrongWords,
     skippedWords,

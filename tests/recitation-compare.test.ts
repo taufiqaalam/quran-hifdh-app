@@ -88,6 +88,35 @@ test('distinguishes an omitted word from an inserted word', () => {
   assert.equal(inserted.mismatches[0].heard, 'هو')
 })
 
+test('ignores a leading Bismillah before a selected non-Bismillah ayah', () => {
+  const result = compareArabicWords(
+    'عَمَّ يَتَسَآءَلُوۡنَ',
+    'بسم الله الرحمن الرحيم عما يتساءلون',
+    [{ ayahNumber: 1, text: 'عَمَّ يَتَسَآءَلُوۡنَ' }],
+  )
+
+  assert.equal(result.accuracy, 100)
+  assert.equal(result.mismatchCount, 0)
+})
+
+test('accepts common speech-transcription word segmentation differences', () => {
+  const split = compareArabicWords(
+    'عَمَّ يَتَسَآءَلُوۡنَ',
+    'عن ما يتساءلون',
+    [{ ayahNumber: 1, text: 'عَمَّ يَتَسَآءَلُوۡنَ' }],
+  )
+  const joined = compareArabicWords(
+    'فِي مَا فَعَلَ',
+    'فيما فعل',
+    [{ ayahNumber: 1, text: 'فِي مَا فَعَلَ' }],
+  )
+
+  assert.equal(split.accuracy, 100)
+  assert.equal(split.mismatchCount, 0)
+  assert.equal(joined.accuracy, 100)
+  assert.equal(joined.mismatchCount, 0)
+})
+
 test('attributes range errors to the correct ayah', () => {
   const passages = [
     { ayahNumber: 1, text: 'الحمد لله رب العالمين' },

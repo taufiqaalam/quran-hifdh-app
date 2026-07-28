@@ -62,7 +62,7 @@ export default function QuranAudioPlayer({
   title: string
 }) {
   const audioRef = useRef<HTMLAudioElement>(null)
-  const shouldAutoplay = useRef(false)
+  const playbackRequested = useRef(false)
   const [reciter, setReciter] = useState<ReciterId>('alafasy')
   const [currentIndex, setCurrentIndex] = useState(0)
   const [isPlaying, setIsPlaying] = useState(false)
@@ -71,21 +71,26 @@ export default function QuranAudioPlayer({
   const [loadError, setLoadError] = useState(false)
   const [timingData, setTimingData] = useState<TimingData | null>(null)
   const [timingLoading, setTimingLoading] = useState(false)
+  const [timingAudioFailed, setTimingAudioFailed] = useState(false)
 
   const verseKey = verses.map(verse => `${verse.surahId}:${verse.ayahNumber}`).join(',')
   const surahId = verses[0]?.surahId
   const currentVerse = verses[currentIndex]
   const fallbackAudioUrl = currentVerse ? getAudioUrl(reciter, currentVerse) : ''
-  const audioUrl = timingData?.audioUrl ?? fallbackAudioUrl
+  const audioUrl = timingData && !timingAudioFailed
+    ? timingData.audioUrl
+    : fallbackAudioUrl
   const selectedReciter = useMemo(
     () => RECITERS.find(item => item.id === reciter) ?? RECITERS[0],
     [reciter],
   )
   const currentTiming = useMemo(
-    () => timingData?.timestamps.find(
-      timing => timing.verseKey === `${currentVerse?.surahId}:${currentVerse?.ayahNumber}`,
-    ) ?? null,
-    [currentVerse?.ayahNumber, currentVerse?.surahId, timingData],
+    () => timingAudioFailed
+      ? null
+      : timingData?.timestamps.find(
+          timing => timing.verseKey === `${currentVerse?.surahId}:${currentVerse?.ayahNumber}`,
+        ) ?? null,
+    [currentVerse?.ayahNumber, currentVerse?.surahId, timingAudioFailed, timingData],
   )
   const verseStart = currentTiming ? currentTiming.fromMs / 1000 : 0
   const verseEnd = currentTiming ? currentTiming.toMs / 1000 : duration
@@ -122,6 +127,8 @@ export default function QuranAudioPlayer({
       setCurrentTime(0)
       setDuration(0)
       setLoadError(false)
+      setIsPlaying(false)
+      playbackRequested.current = false
     })
     return () => cancelAnimationFrame(frame)
   }, [verseKey])
@@ -133,6 +140,7 @@ export default function QuranAudioPlayer({
     const frame = requestAnimationFrame(() => {
       setTimingLoading(true)
       setTimingData(null)
+      setTimingAudioFailed(false)
       setLoadError(false)
 
       fetch(`/api/quran/audio-timing?reciter=${reciter}&surah=${surahId}`, {
@@ -168,16 +176,39 @@ export default function QuranAudioPlayer({
 
     if (audio && Number.isFinite(audio.duration)) {
       audio.currentTime = startTime
-      if (shouldAutoplay.current) {
-        shouldAutoplay.current = false
-        audio.play().catch(() => setLoadError(true))
+      setCurrentTime(startTime)
+      if (playbackRequested.current && !timingLoading) {
+        audio.play().catch(() => {
+          playbackRequested.current = false
+          setIsPlaying(false)
+          setLoadError(true)
+        })
       }
     }
-  }, [currentTiming])
+  }, [currentTiming, timingLoading])
+
+  useEffect(() => {
+    const audio = audioRef.current
+    if (
+      timingLoading
+      || !playbackRequested.current
+      || !audio
+      || audio.readyState < HTMLMediaElement.HAVE_CURRENT_DATA
+    ) {
+      return
+    }
+
+    audio.play().catch(() => {
+      playbackRequested.current = false
+      setIsPlaying(false)
+      setLoadError(true)
+    })
+  }, [audioUrl, timingLoading])
 
   function moveTo(index: number, autoplay: boolean) {
     if (index < 0 || index >= verses.length) return
-    shouldAutoplay.current = autoplay
+    playbackRequested.current = autoplay
+    setIsPlaying(false)
     setLoadError(false)
     setCurrentTime(0)
     setDuration(0)
@@ -188,39 +219,72 @@ export default function QuranAudioPlayer({
     const audio = audioRef.current
     if (!audio) return
     if (audio.paused) {
+      playbackRequested.current = true
       setLoadError(false)
       if (currentTiming && (audio.currentTime < verseStart || audio.currentTime >= verseEnd)) {
         audio.currentTime = verseStart
         setCurrentTime(verseStart)
       }
-      await audio.play().catch(() => setLoadError(true))
+      await audio.play().catch(() => {
+        playbackRequested.current = false
+        setIsPlaying(false)
+        setLoadError(true)
+      })
     } else {
+      playbackRequested.current = false
       audio.pause()
     }
   }
 
   function changeReciter(nextReciter: ReciterId) {
-    shouldAutoplay.current = Boolean(audioRef.current && !audioRef.current.paused)
+    const audio = audioRef.current
+    playbackRequested.current = Boolean(isPlaying || (audio && !audio.paused))
+    audio?.pause()
+    setIsPlaying(false)
     setLoadError(false)
+    setTimingAudioFailed(false)
     setCurrentTime(0)
     setDuration(0)
     setReciter(nextReciter)
     localStorage.setItem(RECITER_KEY, nextReciter)
   }
 
-  function handleReady() {
+  function handleLoadedMetadata() {
     const audio = audioRef.current
     if (!audio) return
     setDuration(audio.duration)
     if (currentTiming) {
       const startTime = currentTiming.fromMs / 1000
-      audio.currentTime = startTime
+      if (audio.currentTime < startTime || audio.currentTime >= verseEnd) {
+        audio.currentTime = startTime
+      }
       setCurrentTime(startTime)
     }
-    if (shouldAutoplay.current) {
-      shouldAutoplay.current = false
-      audio.play().catch(() => setLoadError(true))
+  }
+
+  function handleCanPlay() {
+    const audio = audioRef.current
+    if (!audio || timingLoading || !playbackRequested.current) return
+    audio.play().catch(() => {
+      playbackRequested.current = false
+      setIsPlaying(false)
+      setLoadError(true)
+    })
+  }
+
+  function handleAudioError() {
+    const shouldResume = playbackRequested.current || isPlaying
+    setIsPlaying(false)
+
+    if (timingData && !timingAudioFailed) {
+      playbackRequested.current = shouldResume
+      setTimingAudioFailed(true)
+      setLoadError(false)
+      return
     }
+
+    playbackRequested.current = false
+    setLoadError(true)
   }
 
   function finishCurrentVerse() {
@@ -228,6 +292,7 @@ export default function QuranAudioPlayer({
       moveTo(currentIndex + 1, true)
       return
     }
+    playbackRequested.current = false
     audioRef.current?.pause()
     setIsPlaying(false)
     setCurrentTime(verseEnd)
@@ -362,14 +427,14 @@ export default function QuranAudioPlayer({
         ref={audioRef}
         src={audioUrl}
         preload="metadata"
-        onCanPlay={handleReady}
-        onLoadedMetadata={handleReady}
+        onCanPlay={handleCanPlay}
+        onLoadedMetadata={handleLoadedMetadata}
         onSeeked={event => setCurrentTime(event.currentTarget.currentTime)}
         onTimeUpdate={event => handleTimeUpdate(event.currentTarget.currentTime)}
         onPlay={() => setIsPlaying(true)}
         onPause={() => setIsPlaying(false)}
         onEnded={finishCurrentVerse}
-        onError={() => setLoadError(true)}
+        onError={handleAudioError}
       />
     </section>
   )

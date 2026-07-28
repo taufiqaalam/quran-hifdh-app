@@ -34,15 +34,21 @@ Use a current Chrome, Safari or Edge browser on HTTPS or localhost.
 3. Play the reference recitation and confirm the currently spoken word is
    highlighted. If the timing provider is unavailable, audio should still play
    without word highlighting.
-4. Record the selected āyah and stop.
-5. Confirm transcription and textual comparison start automatically.
-6. Confirm a matching recitation does not report false errors for
+4. Change between all three reciters. Confirm the play/pause icon stays in sync,
+   playback does not jump back to the start, and the per-āyah fallback starts if
+   the timed full-sūrah source is unavailable.
+5. Record the selected āyah and stop.
+6. Confirm transcription and textual comparison start automatically.
+7. Confirm a matching recitation does not report false errors for
    `ٱلْكِتَٰبُ`/`الكتاب`.
-7. Deliberately omit one word and confirm only the relevant word and āyah are
+8. Confirm a spoken Bismillah before a selected non-Bismillah āyah does not
+   reduce the result, and common ASR splits such as `عما`/`عن ما` do not create
+   false mismatches.
+9. Deliberately omit one word and confirm only the relevant word and āyah are
    shown as the review focus.
-8. Repeat with a multi-āyah range and confirm the result identifies the affected
+10. Repeat with a multi-āyah range and confirm the result identifies the affected
    āyah.
-9. Select **Whole sūrah**, record a practical short sūrah, and confirm progress is
+11. Select **Whole sūrah**, record a practical short sūrah, and confirm progress is
    saved separately for each āyah.
 
 Microphone and live transcription require a configured `OPENAI_API_KEY` and

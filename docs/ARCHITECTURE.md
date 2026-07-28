@@ -34,6 +34,20 @@ feature folders under `lib/`.
 The comparison intentionally caps visible mismatches. A long or incomplete
 whole-sūrah attempt must never produce thousands of result cards.
 
+The transcription request includes only the numeric sūrah and āyah-range
+reference as listening context. Canonical Qur’an text is never sent as a model
+prompt, so the transcription service is not instructed to replace what it heard
+with the expected answer. The deterministic comparison tolerates display marks,
+an optional opening Bismillah and common ASR word-boundary differences.
+
+## Reciter audio
+
+The audio player requests the full-sūrah recitation and word timestamps from the
+server-side timing route. Playback is bounded to the currently selected āyah and
+then advances through a selected range. If the timed source fails, the component
+switches to a per-āyah source; approximate word progress remains available
+without claiming exact timing.
+
 ## Qur’an integrity
 
 - Qur’an Arabic is loaded only from `public/quran`.

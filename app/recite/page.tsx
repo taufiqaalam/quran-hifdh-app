@@ -94,6 +94,18 @@ function ReciteContent() {
   const animationFrame = useRef<number>(0)
   const feedbackRef = useRef<HTMLElement | null>(null)
 
+  function stopAudioAnalysis() {
+    analyserNode.current?.disconnect()
+    analyserNode.current = null
+    cancelAnimationFrame(animationFrame.current)
+    animationFrame.current = 0
+    setAudioLevel(0)
+    if (audioContext.current) {
+      void audioContext.current.close().catch(() => undefined)
+      audioContext.current = null
+    }
+  }
+
   useEffect(() => {
     getAllSurahs().then(setSurahs)
   }, [])
@@ -274,13 +286,20 @@ function ReciteContent() {
         },
       })
       
-      // Set up audio analyser for waveform
-      audioContext.current = new AudioContext()
-      const source = audioContext.current.createMediaStreamSource(stream)
-      analyserNode.current = audioContext.current.createAnalyser()
-      analyserNode.current.fftSize = 256
-      source.connect(analyserNode.current)
-      updateLevel()
+      // The visual meter is optional. Recording must still work if Web Audio is
+      // unavailable or blocked by the browser.
+      if (typeof AudioContext !== 'undefined') {
+        try {
+          audioContext.current = new AudioContext()
+          const source = audioContext.current.createMediaStreamSource(stream)
+          analyserNode.current = audioContext.current.createAnalyser()
+          analyserNode.current.fftSize = 256
+          source.connect(analyserNode.current)
+          updateLevel()
+        } catch {
+          stopAudioAnalysis()
+        }
+      }
 
       const recorder = new MediaRecorder(stream, getRecordingOptions())
       mediaRecorder.current = recorder
@@ -289,6 +308,8 @@ function ReciteContent() {
         if (event.data.size > 0) chunks.current.push(event.data)
       }
       recorder.onerror = () => {
+        stream?.getTracks().forEach(track => track.stop())
+        stopAudioAnalysis()
         setRecording(false)
         setError('Recording stopped unexpectedly. Please try again.')
       }
@@ -298,9 +319,7 @@ function ReciteContent() {
         setAudioBlob(blob)
         setAudioUrl(URL.createObjectURL(blob))
         stream?.getTracks().forEach(track => track.stop())
-        audioContext.current?.close()
-        cancelAnimationFrame(animationFrame.current)
-        setAudioLevel(0)
+        stopAudioAnalysis()
         trackEvent('recording_completed', { route: '/recite' })
 
         if (blob.size < MIN_RECORDING_BYTES) {
@@ -315,8 +334,7 @@ function ReciteContent() {
       setRecording(true)
     } catch (recordingError) {
       stream?.getTracks().forEach(track => track.stop())
-      audioContext.current?.close()
-      cancelAnimationFrame(animationFrame.current)
+      stopAudioAnalysis()
       const message = recordingError instanceof Error ? recordingError.message : ''
       setError(
         message.includes('support')
@@ -339,6 +357,9 @@ function ReciteContent() {
     try {
       const formData = new FormData()
       formData.append('audio', blob, fileName)
+      formData.append('surahNumber', selectedSurah)
+      formData.append('fromAyah', String(rangeStart))
+      formData.append('toAyah', String(rangeEnd))
       const res = await fetch('/api/transcribe', { method: 'POST', body: formData })
       const data = await res.json()
 
@@ -674,11 +695,11 @@ function ReciteContent() {
 
         <div className={`${styles.waveform} ${recording ? styles.liveWaveform : ''}`} aria-hidden="true">
           {Array.from({ length: 34 }).map((_, index) => {
-            const idleHeight = 5 + Math.abs(Math.sin(index * 0.67)) * 10
-            const liveHeight = Math.max(
+            const idleHeight = Math.round(5 + Math.abs(Math.sin(index * 0.67)) * 10)
+            const liveHeight = Math.round(Math.max(
               7,
               audioLevel * 42 * (0.58 + Math.abs(Math.sin(index * 0.71)) * 0.5),
-            )
+            ))
             return (
               <i
                 key={index}

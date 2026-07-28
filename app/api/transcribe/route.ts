@@ -6,25 +6,30 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
+import {
+  buildTranscriptionPrompt,
+  readRecitationReference,
+  shouldTryFallbackModel,
+  type RecitationReference,
+} from '@/lib/recitation/transcription'
 
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024
 const DEFAULT_MODEL = 'gpt-4o-transcribe'
 const FALLBACK_MODEL = 'whisper-1'
-const QURAN_ARABIC_PROMPT =
-  'تلاوة قرآنية باللغة العربية الفصحى. اكتب الكلمات العربية المنطوقة فقط دون شرح أو ترجمة.'
 
 async function requestTranscription(
   apiKey: string,
   audioFile: Blob,
   fileName: string,
   model: string,
+  reference: RecitationReference,
 ) {
   const openaiFormData = new FormData()
   openaiFormData.append('file', audioFile, fileName)
   openaiFormData.append('model', model)
   openaiFormData.append('language', 'ar')
   openaiFormData.append('response_format', 'json')
-  openaiFormData.append('prompt', QURAN_ARABIC_PROMPT)
+  openaiFormData.append('prompt', buildTranscriptionPrompt(reference))
   openaiFormData.append('temperature', '0')
 
   return fetch('https://api.openai.com/v1/audio/transcriptions', {
@@ -72,22 +77,30 @@ export async function POST(req: NextRequest) {
     const suppliedName = 'name' in audioFile && typeof audioFile.name === 'string'
       ? audioFile.name
       : 'recording.webm'
+    const reference = readRecitationReference(formData)
     const primaryModel = process.env.OPENAI_TRANSCRIPTION_MODEL || DEFAULT_MODEL
-    let response = await requestTranscription(apiKey, audioFile, suppliedName, primaryModel)
+    let response = await requestTranscription(
+      apiKey,
+      audioFile,
+      suppliedName,
+      primaryModel,
+      reference,
+    )
 
     if (!response.ok) {
       const errorText = await response.text()
-      const modelUnavailable =
-        primaryModel !== FALLBACK_MODEL
-        && [400, 403, 404].includes(response.status)
-        && /model|access|not found|does not exist|unsupported/i.test(errorText)
-
-      if (modelUnavailable) {
+      if (shouldTryFallbackModel(
+        primaryModel,
+        FALLBACK_MODEL,
+        response.status,
+        errorText,
+      )) {
         response = await requestTranscription(
           apiKey,
           audioFile,
           suppliedName,
           FALLBACK_MODEL,
+          reference,
         )
       }
     }
@@ -98,7 +111,9 @@ export async function POST(req: NextRequest) {
           success: false,
           error: response.status === 401 || response.status === 403
             ? 'The transcription service is not configured correctly.'
-            : 'The recording could not be transcribed. Try again with a shorter, clearer recording.',
+            : response.status === 429
+              ? 'The transcription service is busy. Wait a moment, then try the automatic check again.'
+              : 'The recording could not be transcribed. Try again with a shorter, clearer recording.',
         },
         { status: response.status },
       )
