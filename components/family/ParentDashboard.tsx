@@ -8,6 +8,7 @@ import { getAyahProgress } from '@/lib/store'
 import { getAllReviewItems } from '@/lib/review/store'
 import { getStreak } from '@/lib/store'
 import Link from 'next/link'
+import { localDateString } from '@/lib/date'
 
 export default function ParentDashboard() {
   const [family, setFamily] = useState<Family | null>(null)
@@ -16,19 +17,21 @@ export default function ParentDashboard() {
   const [tab, setTab] = useState<'overview' | 'children' | 'assignments' | 'reports'>('overview')
   const [newChildName, setNewChildName] = useState('')
   const [newChildType, setNewChildType] = useState<ChildType>('managed')
-  const [selectedChild, setSelectedChild] = useState<string | null>(null)
   const [showSetup, setShowSetup] = useState(false)
   const [familyName, setFamilyName] = useState('')
 
   useEffect(() => {
-    const f = getFamily()
-    if (f) {
-      setFamily(f)
-      setChildren(getChildren())
-      setAssignments(getAssignments())
-    } else {
-      setShowSetup(true)
-    }
+    const frame = requestAnimationFrame(() => {
+      const f = getFamily()
+      if (f) {
+        setFamily(f)
+        setChildren(getChildren())
+        setAssignments(getAssignments())
+      } else {
+        setShowSetup(true)
+      }
+    })
+    return () => cancelAnimationFrame(frame)
   }, [])
 
   function handleCreateFamily() {
@@ -64,7 +67,7 @@ export default function ParentDashboard() {
         <div style={{ fontSize: 48, marginBottom: 16 }}>👨‍👩‍👧‍👦</div>
         <h1 style={{ fontSize: 30, fontWeight: 700, marginBottom: 8 }}>Family learning</h1>
         <p style={{ fontSize: 14, color: 'var(--text-dim)', marginBottom: 24 }}>
-          Create a family to manage multiple children's Hifdh journeys. Each child's progress stays separate and private.
+          Create a family to manage multiple children&apos;s Hifdh journeys. Each child&apos;s progress stays separate and private.
         </p>
         <input
           type="text" value={familyName} onChange={e => setFamilyName(e.target.value)}
@@ -201,7 +204,7 @@ export default function ParentDashboard() {
       {/* Assignments */}
       {tab === 'assignments' && children.length > 0 && (
         <AssignmentPanel
-          children={children}
+          familyChildren={children}
           assignments={assignments}
           onNewAssignment={() => {
             setAssignments(getAssignments())
@@ -217,7 +220,7 @@ export default function ParentDashboard() {
         <div>
           {children.map(child => (
             <div key={child.id} style={{ background: 'var(--card-bg)', borderRadius: 12, padding: 20, border: '1px solid var(--border)', marginBottom: 16 }}>
-              <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 12 }}>📊 {child.displayName}'s Weekly Report</h3>
+              <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 12 }}>📊 {child.displayName}&apos;s Weekly Report</h3>
               <ChildReport childName={child.displayName} />
             </div>
           ))}
@@ -231,7 +234,7 @@ function ChildOverviewCard({ child }: { child: FamilyMember }) {
   const progress = getAyahProgress()
   const streak = getStreak()
   const reviewItems = getAllReviewItems()
-  const dueToday = reviewItems.filter(i => i.review.nextReviewAt && i.review.nextReviewAt <= new Date().toISOString().split('T')[0]).length
+  const dueToday = reviewItems.filter(i => i.review.nextReviewAt && i.review.nextReviewAt <= localDateString()).length
   const weakAyat = progress.filter(p => (p.accuracy ?? 0) < 70).length
 
   return (
@@ -261,7 +264,15 @@ function MiniStat({ label, value, color }: { label: string; value: string; color
   )
 }
 
-function AssignmentPanel({ children, assignments, onNewAssignment }: { children: FamilyMember[]; assignments: Assignment[]; onNewAssignment: () => void }) {
+function AssignmentPanel({
+  familyChildren,
+  assignments,
+  onNewAssignment,
+}: {
+  familyChildren: FamilyMember[]
+  assignments: Assignment[]
+  onNewAssignment: () => void
+}) {
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState({ childId: '', surahStart: 78, ayahStart: 1, targetDate: '', repetitions: 3 })
 
@@ -308,7 +319,7 @@ function AssignmentPanel({ children, assignments, onNewAssignment }: { children:
               <select value={form.childId} onChange={e => setForm({ ...form, childId: e.target.value })}
                 style={{ width: '100%', padding: '8px', borderRadius: 6, border: '1px solid var(--border)', fontSize: 13, background: 'var(--background)', color: 'var(--foreground)', marginTop: 4 }}>
                 <option value="">Select...</option>
-                {children.map(c => <option key={c.id} value={c.id}>{c.displayName}</option>)}
+                {familyChildren.map(c => <option key={c.id} value={c.id}>{c.displayName}</option>)}
               </select>
             </label>
             <label style={{ fontSize: 13 }}>
@@ -341,7 +352,7 @@ function AssignmentPanel({ children, assignments, onNewAssignment }: { children:
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {assignments.map(a => {
-            const child = children.find(c => c.id === a.assignedTo)
+            const child = familyChildren.find(c => c.id === a.assignedTo)
             return (
               <div key={a.id} style={{
                 padding: '12px 16px', borderRadius: 8, border: '1px solid var(--border)',

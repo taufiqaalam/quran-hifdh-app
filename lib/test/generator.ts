@@ -7,7 +7,7 @@
 
 import type { TestQuestion, TestMode, TestDifficulty } from './types'
 import { getAyahProgress } from '@/lib/store'
-import { getAyah } from '@/lib/quran-data'
+import { getAyah, getComparisonText } from '@/lib/quran-data'
 
 export interface GenerateOptions {
   mode: TestMode
@@ -45,7 +45,8 @@ export async function generateQuestions(options: GenerateOptions): Promise<TestQ
     const ayah = await getAyah(item.surahId, item.ayahNumber)
     if (!ayah) continue
 
-    const words = ayah.textAr.split(/\s+/).filter(Boolean)
+    const comparisonText = getComparisonText(ayah)
+    const words = comparisonText.split(/\s+/).filter(Boolean)
     let promptWordCount = 0
     let hiddenWordCount = 0
     let adjacentOffset = 0
@@ -76,7 +77,7 @@ export async function generateQuestions(options: GenerateOptions): Promise<TestQ
       promptWordCount,
       hiddenWordCount,
       adjacentOffset,
-      correctText: ayah.textAr,
+      correctText: comparisonText,
       passed: null,
       hintsUsed: [],
       accuracy: null,

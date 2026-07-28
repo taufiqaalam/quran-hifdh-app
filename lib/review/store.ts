@@ -9,6 +9,7 @@ import type { ReviewState } from './types'
 import { createInitialReviewState } from './types'
 import { updateReviewSchedule, accuracyToGrade } from './sm2'
 import { getAyahProgress } from '../store'
+import { localDateString } from '../date'
 
 const REVIEW_KEY = 'quran-review-states'
 
@@ -50,7 +51,7 @@ export function recordReview(
   wasBlind: boolean,
   gradeOverride?: number
 ): ReviewState {
-  const today = new Date().toISOString().split('T')[0]
+  const today = localDateString()
   const prev = getReviewState(surahId, ayahNumber)
   const grade = gradeOverride !== undefined ? gradeOverride as 0|1|2|3|4|5 : accuracyToGrade(accuracy, attempts, wasBlind)
   const updated = updateReviewSchedule(prev, grade, today)
@@ -76,7 +77,7 @@ export function importLegacyProgress(): number {
     if (p.accuracy !== null && p.accuracy !== undefined) {
       // Seed with appropriate schedule based on accuracy
       const grade = accuracyToGrade(p.accuracy, p.timesReviewed || 1, false)
-      const today = new Date().toISOString().split('T')[0]
+      const today = localDateString()
       const seeded = updateReviewSchedule(initial, grade, today)
       all[k] = seeded
       imported++

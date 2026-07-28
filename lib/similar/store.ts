@@ -3,6 +3,7 @@
  */
 
 import type { SimilarAyahProgress } from './types'
+import { addLocalDays, localDateString } from '../date'
 
 const PROGRESS_KEY = 'quran-similar-progress'
 
@@ -44,7 +45,8 @@ export function recordSimilarAttempt(groupId: string, correct: boolean): void {
   current.practisedCount++
   if (correct) current.correctCount++
   else current.confusionCount++
-  current.lastPractised = new Date().toISOString().split('T')[0]
+  const today = localDateString()
+  current.lastPractised = today
 
   // Calculate mastery
   const accuracy = current.practisedCount > 0
@@ -57,14 +59,11 @@ export function recordSimilarAttempt(groupId: string, correct: boolean): void {
 
   // Set next review (SM-2 inspired simple schedule)
   if (current.masteryLevel === 'mastered') {
-    const d = new Date(); d.setDate(d.getDate() + 30)
-    current.nextReview = d.toISOString().split('T')[0]
+    current.nextReview = addLocalDays(today, 30)
   } else if (current.masteryLevel === 'familiar') {
-    const d = new Date(); d.setDate(d.getDate() + 7)
-    current.nextReview = d.toISOString().split('T')[0]
+    current.nextReview = addLocalDays(today, 7)
   } else {
-    const d = new Date(); d.setDate(d.getDate() + 1)
-    current.nextReview = d.toISOString().split('T')[0]
+    current.nextReview = addLocalDays(today, 1)
   }
 
   all[groupId] = current
@@ -89,8 +88,8 @@ export function getSimilarSummary(): {
 
 export function getDueSimilarGroups(): string[] {
   const all = getAll()
-  const today = new Date().toISOString().split('T')[0]
+  const today = localDateString()
   return Object.entries(all)
-    .filter(([_, p]) => p.nextReview && p.nextReview <= today)
-    .map(([id, _]) => id)
+    .filter(([, progress]) => progress.nextReview && progress.nextReview <= today)
+    .map(([id]) => id)
 }

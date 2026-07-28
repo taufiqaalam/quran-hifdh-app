@@ -8,8 +8,9 @@
  *   4. Optional extra review (not yet due)
  */
 
-import type { ReviewState, ReviewGrade, ReviewMode, ReviewSessionConfig } from './types'
+import type { ReviewState, ReviewMode, ReviewSessionConfig } from './types'
 import { isDue, daysOverdue } from './sm2'
+import { addLocalDays } from '../date'
 
 export interface ReviewItem {
   surahId: number
@@ -116,9 +117,7 @@ export function getReviewSummary(
   // Predict workload for next 7 days
   const predictedWorkload: { date: string; count: number }[] = []
   for (let i = 0; i < 7; i++) {
-    const d = new Date(today + 'T12:00:00')
-    d.setDate(d.getDate() + i)
-    const dateStr = d.toISOString().split('T')[0]
+    const dateStr = addLocalDays(today, i)
     const count = items.filter(item => isDue(item.review, dateStr)).length
     predictedWorkload.push({ date: dateStr, count })
   }

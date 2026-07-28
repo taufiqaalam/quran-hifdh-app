@@ -175,6 +175,49 @@
   font-variant-numeric: tabular-nums;
 }
 
+.followText {
+  position: relative;
+  z-index: 1;
+  margin-top: 13px;
+  padding: 14px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  color: var(--foreground);
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  font-family: var(--font-indopak), var(--font-amiri), serif;
+  font-size: clamp(21px, 3vw, 28px);
+  line-height: 2;
+}
+
+.followText span {
+  padding: 0 5px;
+  border-radius: 8px;
+  transition:
+    color 120ms ease,
+    background-color 120ms ease,
+    box-shadow 120ms ease,
+    transform 120ms ease;
+}
+
+.followText .activeWord {
+  color: #171510;
+  background: #f1d589;
+  box-shadow: 0 0 0 2px rgba(201, 154, 53, 0.2);
+  transform: translateY(-1px);
+}
+
+.timingStatus {
+  position: relative;
+  z-index: 1;
+  margin: 8px 1px 0;
+  color: var(--text-muted);
+  font-size: 8px;
+}
+
 .source,
 .error {
   position: relative;
@@ -224,5 +267,10 @@
 
   .timeline input {
     grid-column: 1;
+  }
+
+  .followText {
+    padding: 12px;
+    font-size: 21px;
   }
 }

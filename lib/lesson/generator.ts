@@ -9,13 +9,14 @@
  * - Preserve existing lesson plans (regenerate only when none exists for today)
  */
 
-import type { DailyLesson, LessonItem, MemorisationGoal, LessonItemStatus } from './types'
+import type { DailyLesson, LessonItem, MemorisationGoal } from './types'
 import { getLesson, getRecentLessons, saveLesson, todayDateString } from './store'
 import { getGoal } from './goal'
 import { getAyahProgress, getStats } from '@/lib/store'
 import { getAllReviewItems } from '@/lib/review/store'
 import { isDue, daysOverdue } from '@/lib/review/sm2'
 import { runFullAnalysis } from '@/lib/analytics/service'
+import { localDateString } from '@/lib/date'
 
 // ---------- helpers ----------
 
@@ -23,10 +24,6 @@ function isStudyDay(date: Date, goal: MemorisationGoal): boolean {
   const dayNames = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const
   const day = dayNames[date.getDay()]
   return goal.studyDays.includes(day)
-}
-
-function daysBetween(a: Date, b: Date): number {
-  return Math.floor((b.getTime() - a.getTime()) / 86400000)
 }
 
 function countMissedDays(goal: MemorisationGoal): number {
@@ -37,7 +34,7 @@ function countMissedDays(goal: MemorisationGoal): number {
   for (let i = 1; i <= 14; i++) {
     const d = new Date(today)
     d.setDate(d.getDate() - i)
-    const ds = d.toISOString().split('T')[0]
+    const ds = localDateString(d)
     if (!studiedDates.has(ds) && isStudyDay(d, goal)) missed++
   }
   return missed
@@ -54,11 +51,6 @@ function getWeakAyat(): { surahId: number; ayahNumber: number; accuracy: number 
 function getCompletedAyat(): Set<string> {
   const all = getAyahProgress()
   return new Set(all.filter(a => a.status === 'memorised' || a.accuracy >= 80).map(a => `${a.surahId}:${a.ayahNumber}`))
-}
-
-function getReviewedAyat(): Set<string> {
-  const all = getAyahProgress()
-  return new Set(all.map(a => `${a.surahId}:${a.ayahNumber}`))
 }
 
 function nextNewAyah(
@@ -143,7 +135,6 @@ export function generateDailyLesson(options: GenerateOptions = {}): DailyLesson 
 
   const weakAyat = getWeakAyat()
   const completedKeys = getCompletedAyat()
-  const reviewedKeys = getReviewedAyat()
   const missedDays = countMissedDays(goal)
   const stats = getStats()
 

@@ -22,9 +22,9 @@ export default function AccountPage() {
   }, [user, loading, router])
 
   useEffect(() => {
-    if (!user) return
+    if (!user || !supabase) return
     supabase.from('profiles').select('*').eq('id', user.id).single()
-      .then((result: any) => {
+      .then(result => {
         const data = result?.data
         if (data) {
           setDisplayName(data.display_name || '')
@@ -34,7 +34,7 @@ export default function AccountPage() {
   }, [user])
 
   async function handleSave() {
-    if (!user) return
+    if (!user || !supabase) return
     setSaving(true)
     setSaved(false)
     setError('')
@@ -52,7 +52,7 @@ export default function AccountPage() {
   }
 
   async function handleExport() {
-    if (!user) return
+    if (!user || !supabase) return
     const { data: progress } = await supabase.from('ayah_progress').select('*').eq('user_id', user.id)
     const { data: sessions } = await supabase.from('study_sessions').select('*').eq('user_id', user.id)
     const { data: lessons } = await supabase.from('daily_lessons').select('*').eq('user_id', user.id)
@@ -73,7 +73,7 @@ export default function AccountPage() {
   }
 
   async function handleDeleteProgress() {
-    if (!user) return
+    if (!user || !supabase) return
     if (!confirm('Delete all your memorisation progress? This cannot be undone.')) return
     await supabase.from('ayah_progress').delete().eq('user_id', user.id)
     await supabase.from('study_sessions').delete().eq('user_id', user.id)
@@ -82,7 +82,7 @@ export default function AccountPage() {
   }
 
   async function handleDeleteAccount() {
-    if (!user) return
+    if (!user || !supabase) return
     setDeleting(true)
     try {
       // Delete all user data via admin API

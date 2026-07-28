@@ -3,6 +3,7 @@
  */
 
 import type { DailyLesson, LessonItem } from './types'
+import { localDateString } from '@/lib/date'
 
 const LESSONS_KEY = 'quran-lesson-plans'
 
@@ -65,8 +66,7 @@ export function getRecentLessons(count: number = 7): DailyLesson[] {
 }
 
 export function getTodayLesson(): DailyLesson | null {
-  const today = new Date().toISOString().split('T')[0]
-  return getLesson(today)
+  return getLesson(localDateString())
 }
 
 export function deleteLesson(date: string): void {
@@ -76,5 +76,5 @@ export function deleteLesson(date: string): void {
 
 /** Build an ISO date string for today in the user's local timezone */
 export function todayDateString(): string {
-  return new Date().toISOString().split('T')[0]
+  return localDateString()
 }

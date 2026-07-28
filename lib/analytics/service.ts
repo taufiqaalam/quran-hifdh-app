@@ -5,16 +5,16 @@
  * No LLM used for core calculations. Every insight has supporting evidence.
  */
 
-import type { Insight, InsightType, EvidencePiece, AnalyticsResult } from './types'
+import type { Insight, AnalyticsResult } from './types'
 import { INSIGHT_THRESHOLDS } from './types'
 import { getAllReviewItems } from '@/lib/review/store'
-import { getAyahProgress } from '@/lib/store'
 import { getSurahName } from '@/lib/test/generator'
+import { localDateString } from '@/lib/date'
 
 // ---------- helpers ----------
 
 function todayISO(): string {
-  return new Date().toISOString().split('T')[0]
+  return localDateString()
 }
 
 function ayahRef(surahId: number, ayahNumber: number): string {
@@ -192,8 +192,6 @@ export function runFullAnalysis(): AnalyticsResult {
   const revisionInsight = generateInconsistentRevisionInsight()
 
   const items = getAllReviewItems()
-  const progress = getAyahProgress()
-
   // Weak ayat list
   const weakAyat = items
     .filter(i => (i.review.lapses ?? 0) >= INSIGHT_THRESHOLDS.minOccurrences)

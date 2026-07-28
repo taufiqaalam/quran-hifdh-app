@@ -86,8 +86,8 @@ export default function TodaysLessonCard({ onStartLesson }: TodaysLessonCardProp
         >
           Begin today&apos;s lesson
         </Link>
-        <Link href="/lesson/settings" className={styles.secondaryAction}>
-          Adjust plan
+        <Link href="/how-it-works#daily-lesson" className={styles.secondaryAction}>
+          How lessons work
         </Link>
       </div>
     </article>

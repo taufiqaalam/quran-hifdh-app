@@ -6,7 +6,7 @@ import { NextRequest, NextResponse } from 'next/server'
 
 export async function POST(req: NextRequest) {
   try {
-    const { priceId, successUrl, cancelUrl } = await req.json()
+    const { priceId } = await req.json()
 
     const stripeKey = process.env.STRIPE_SECRET_KEY
     if (!stripeKey) {
@@ -14,13 +14,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ url: `/billing?checkout=success&plan=${priceId}` })
     }
 
-    // In production: use Stripe SDK
-    // const stripe = new Stripe(stripeKey)
-    // const session = await stripe.checkout.sessions.create({ ... })
-    // return NextResponse.json({ url: session.url })
-
-    return NextResponse.json({ url: `/billing?checkout=success&plan=${priceId}` })
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 })
+    return NextResponse.json(
+      {
+        error: 'Live checkout is not enabled. Configure the Stripe SDK and persistent billing storage first.',
+      },
+      { status: 501 },
+    )
+  } catch (checkoutError) {
+    return NextResponse.json(
+      { error: checkoutError instanceof Error ? checkoutError.message : 'Checkout failed' },
+      { status: 500 },
+    )
   }
 }

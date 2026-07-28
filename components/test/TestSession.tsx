@@ -1,11 +1,10 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback } from 'react'
-import type { TestMode, TestDifficulty, TestQuestion, HintType } from '@/lib/test/types'
+import { useState, useRef } from 'react'
+import type { TestMode, TestDifficulty, TestQuestion, HintType, TestResult } from '@/lib/test/types'
 import { testModeLabel, difficultyLabel, hintLabel } from '@/lib/test/types'
 import { generateQuestions, getSurahName } from '@/lib/test/generator'
 import { computeTestResult, saveTestResult, scoreQuestion } from '@/lib/test/store'
-import { getAyah } from '@/lib/quran-data'
 import { recordReview } from '@/lib/review/store'
 import Link from 'next/link'
 
@@ -34,7 +33,7 @@ export default function TestSession() {
   const [revealedText, setRevealedText] = useState('')
   const [transcript, setTranscript] = useState('')
   const [submitted, setSubmitted] = useState(false)
-  const [result, setResult] = useState<any>(null)
+  const [result, setResult] = useState<TestResult | null>(null)
   const [startTime] = useState(Date.now())
   const [error, setError] = useState('')
   const teacherRef = useRef<HTMLDivElement>(null)
@@ -268,9 +267,9 @@ export default function TestSession() {
           {result.reviewRecommendations.length > 0 && (
             <div style={{ marginTop: 16 }}>
               <h3 style={{ fontSize: 14, fontWeight: 700, marginBottom: 8 }}>📋 Review Recommendations</h3>
-              {result.reviewRecommendations.slice(0, 5).map((r: any, i: number) => (
+              {result.reviewRecommendations.slice(0, 5).map((recommendation, i) => (
                 <p key={i} style={{ fontSize: 12, marginBottom: 4 }}>
-                  Surah {r.surahId}, Ayah {r.ayahNumber} — {r.reason}
+                  Surah {recommendation.surahId}, Ayah {recommendation.ayahNumber} — {recommendation.reason}
                 </p>
               ))}
             </div>

@@ -4,7 +4,7 @@
 
 import type {
   Organisation, OrgMember, Class, ClassStudent, MadrasahAssignment,
-  StudentSubmission, AuditLog, OrgRole, AuditAction, SubmissionStatus
+  StudentSubmission, AuditLog, AuditAction
 } from './types'
 
 const ORG_KEY = 'quran-madrasah-org'
@@ -76,7 +76,9 @@ export function addAuditLog(action: AuditAction, performedBy: string, orgId: str
 export function canViewClass(member: OrgMember | null, classTeacherId: string): boolean {
   if (!member) return false
   if (member.role === 'owner' || member.role === 'admin') return true
-  if (member.role === 'teacher' || member.role === 'assistant') return member.userId === classTeacherId || true
+  if (member.role === 'teacher' || member.role === 'assistant') {
+    return member.id === classTeacherId || member.userId === classTeacherId
+  }
   if (member.role === 'student') return false
   return false
 }

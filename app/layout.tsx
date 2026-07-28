@@ -1,22 +1,8 @@
 import type { Metadata } from "next";
-import { Amiri, Inter } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
 import ClientLayout from "./client-layout";
 import { AuthProvider } from "@/lib/supabase/auth-context";
-
-const amiri = Amiri({
-  weight: ["400", "700"],
-  subsets: ["arabic"],
-  variable: "--font-amiri",
-  display: "swap",
-});
-
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
-});
 
 const indoPak = localFont({
   src: "./fonts/indopak-nastaleeq-v4.2.1.woff2",
@@ -35,7 +21,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${amiri.variable} ${inter.variable} ${indoPak.variable}`}>
+    <html lang="en" className={indoPak.variable}>
       <body>
         <AuthProvider>
           <ClientLayout>{children}</ClientLayout>

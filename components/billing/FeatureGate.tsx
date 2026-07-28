@@ -1,7 +1,7 @@
 'use client'
 
 import type { FeatureKey } from '@/lib/billing/entitlements'
-import { hasFeature, getCurrentPlan, formatPrice } from '@/lib/billing/entitlements'
+import { hasFeature, formatPrice } from '@/lib/billing/entitlements'
 import Link from 'next/link'
 
 interface FeatureGateProps {
@@ -19,7 +19,6 @@ export default function FeatureGate({ feature, children, fallback }: FeatureGate
 
   if (fallback) return <>{fallback}</>
 
-  const plan = getCurrentPlan()
   const plans = [
     { id: 'premium' as const, name: 'Premium' },
     { id: 'family' as const, name: 'Family' },

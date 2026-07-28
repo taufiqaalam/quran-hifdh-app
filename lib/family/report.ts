@@ -8,13 +8,22 @@
 import type { WeeklyReport } from './types'
 import { getAyahProgress } from '@/lib/store'
 import { getAllReviewItems } from '@/lib/review/store'
+import { localDateString } from '@/lib/date'
+
+interface StoredSession {
+  date: string
+  avgAccuracy?: number
+  ayatReviewed?: number
+}
 
 function getSessionsInRange(from: string, to: string): { date: string; avgAccuracy?: number; ayatReviewed?: number }[] {
   try {
     const raw = localStorage.getItem('quran-sessions')
     if (!raw) return []
-    const all = JSON.parse(raw)
-    return all.filter((s: any) => {
+    const value: unknown = JSON.parse(raw)
+    if (!Array.isArray(value)) return []
+    const all = value as StoredSession[]
+    return all.filter(s => {
       const d = s.date?.split('T')[0] || ''
       return d >= from && d <= to
     })
@@ -32,8 +41,8 @@ export function generateWeeklyReport(
   const sunday = new Date(monday)
   sunday.setDate(monday.getDate() + 6)
 
-  const weekStart = monday.toISOString().split('T')[0]
-  const weekEnd = sunday.toISOString().split('T')[0]
+  const weekStart = localDateString(monday)
+  const weekEnd = localDateString(sunday)
 
   const sessions = getSessionsInRange(weekStart, weekEnd)
   const allProgress = getAyahProgress()
@@ -52,20 +61,6 @@ export function generateWeeklyReport(
   const revisionCompletion = dueCount > 0
     ? Math.min(100, Math.round((reviewedCount / dueCount) * 100))
     : 100
-
-  // Accuracy trend: compare first half vs second half of week
-  const midWeek = new Date(monday)
-  midWeek.setDate(monday.getDate() + 3)
-  const midStr = midWeek.toISOString().split('T')[0]
-  const firstHalf = sessions.filter(s => s.date?.split('T')[0]! <= midStr)
-  const secondHalf = sessions.filter(s => s.date?.split('T')[0]! > midStr)
-
-  const firstAvg = firstHalf.length > 0
-    ? firstHalf.reduce((s, ses) => s + (ses.avgAccuracy || 0), 0) / firstHalf.length
-    : 0
-  const secondAvg = secondHalf.length > 0
-    ? secondHalf.reduce((s, ses) => s + (ses.avgAccuracy || 0), 0) / secondHalf.length
-    : 0
 
   const accuracyTrend = allProgress.length > 0
     ? Math.round(allProgress.reduce((s, p) => s + (p.accuracy ?? 0), 0) / allProgress.length)

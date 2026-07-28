@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { runFullAnalysis, getTeacherAnalysisText } from '@/lib/analytics/service'
-import type { AnalyticsResult } from '@/lib/analytics/types'
+import type { AnalyticsResult, Insight } from '@/lib/analytics/types'
 import Link from 'next/link'
 
 export default function InsightsPage() {
@@ -10,9 +10,11 @@ export default function InsightsPage() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    const r = runFullAnalysis()
-    setResult(r)
-    setLoading(false)
+    const frame = requestAnimationFrame(() => {
+      setResult(runFullAnalysis())
+      setLoading(false)
+    })
+    return () => cancelAnimationFrame(frame)
   }, [])
 
   if (loading) return <div style={{ textAlign: 'center', padding: 40, color: 'var(--text-dim)' }}>Analysing your recitation patterns...</div>
@@ -123,7 +125,7 @@ export default function InsightsPage() {
             background: 'var(--card-bg)', color: 'var(--foreground)', padding: '10px 20px',
             borderRadius: 8, border: '1px solid var(--border)', textDecoration: 'none', fontSize: 14,
           }}>
-            📖 Today's Lesson
+            📖 Today&apos;s Lesson
           </Link>
         </div>
       </div>
@@ -142,7 +144,7 @@ function Section({ title, icon, children, count }: { title: string; icon: string
   )
 }
 
-function InsightCard({ insight }: { insight: any }) {
+function InsightCard({ insight }: { insight: Insight }) {
   const [expanded, setExpanded] = useState(false)
   const colorMap: Record<string, string> = {
     strength: 'var(--success)',
@@ -175,12 +177,12 @@ function InsightCard({ insight }: { insight: any }) {
 
       {expanded && (
         <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border)', fontSize: 12 }}>
-          {insight.evidence?.map((ev: any, i: number) => (
+          {insight.evidence.map((ev, i) => (
             <div key={i} style={{ marginBottom: 6 }}>
               <strong>Evidence:</strong> {ev.description}
               {ev.references?.length > 0 && (
                 <div style={{ marginTop: 2, color: 'var(--text-dim)' }}>
-                  Affected: {ev.references.map((r: any) => `${r.surahId}:${r.ayahNumber}`).join(', ')}
+                  Affected: {ev.references.map(reference => `${reference.surahId}:${reference.ayahNumber}`).join(', ')}
                 </div>
               )}
             </div>

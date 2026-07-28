@@ -2,13 +2,20 @@
 
 import { useState, useEffect } from 'react'
 import {
-  getOrganisation, saveOrganisation, getMembers, addMember, removeMember,
-  getClasses, addClass, getEnrolments, addEnrolment, removeStudentFromClass,
-  getAssignments, addAssignment, getSubmissions, addSubmission, updateSubmission,
-  canViewClass, canCreateAssignments, canReview, importStudentsCSV, addAuditLog,
+  getOrganisation, saveOrganisation, getMembers, addMember,
+  getClasses, addClass,
+  getAssignments, addAssignment, getSubmissions, updateSubmission,
+  importStudentsCSV,
 } from '@/lib/madrasah/store'
 import { createOrganisation } from '@/lib/madrasah/types'
-import type { Organisation, OrgMember, Class, MadrasahAssignment, StudentSubmission } from '@/lib/madrasah/types'
+import type {
+  Organisation,
+  OrgMember,
+  Class,
+  ClassStudent,
+  MadrasahAssignment,
+  StudentSubmission,
+} from '@/lib/madrasah/types'
 import Link from 'next/link'
 
 export default function MadrasahPage() {
@@ -20,13 +27,16 @@ export default function MadrasahPage() {
   const [statusMsg, setStatusMsg] = useState('')
 
   useEffect(() => {
-    const o = getOrganisation()
-    if (o) {
-      setOrg(o)
-      setMembers(getMembers())
-      setClasses(getClasses())
-      setTab('dashboard')
-    }
+    const frame = requestAnimationFrame(() => {
+      const o = getOrganisation()
+      if (o) {
+        setOrg(o)
+        setMembers(getMembers())
+        setClasses(getClasses())
+        setTab('dashboard')
+      }
+    })
+    return () => cancelAnimationFrame(frame)
   }, [])
 
   function handleCreate() {
@@ -56,7 +66,6 @@ export default function MadrasahPage() {
     )
   }
 
-  const staff = members.filter(m => m.role === 'teacher' || m.role === 'assistant')
   const students = members.filter(m => m.role === 'student')
   const submissions = getSubmissions()
   const pendingReview = submissions.filter(s => s.status === 'pending-review' || s.status === 'auto-approved')
@@ -110,7 +119,7 @@ export default function MadrasahPage() {
 }
 
 // ---------- Dashboard ----------
-function DashboardTab({ org, classes, members, submissions }: { org: Organisation; classes: Class[]; members: OrgMember[]; submissions: StudentSubmission[] }) {
+function DashboardTab({ classes, members, submissions }: { org: Organisation; classes: Class[]; members: OrgMember[]; submissions: StudentSubmission[] }) {
   const students = members.filter(m => m.role === 'student')
   const teachers = members.filter(m => m.role === 'teacher')
   const pending = submissions.filter(s => s.status === 'pending-review')
@@ -149,7 +158,19 @@ function MiniStat({ label, value, color }: { label: string; value: string; color
 }
 
 // ---------- Classes ----------
-function ClassesTab({ org, classes, members, setClasses, setStatusMsg }: any) {
+function ClassesTab({
+  org,
+  classes,
+  members,
+  setClasses,
+  setStatusMsg,
+}: {
+  org: Organisation
+  classes: Class[]
+  members: OrgMember[]
+  setClasses: (classes: Class[]) => void
+  setStatusMsg: (message: string) => void
+}) {
   const [newClassName, setNewClassName] = useState('')
   const [newTeacherId, setNewTeacherId] = useState('')
   const [csvText, setCsvText] = useState('')
@@ -193,7 +214,7 @@ function ClassesTab({ org, classes, members, setClasses, setStatusMsg }: any) {
         <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 12 }}>👤 Add Teacher / Assistant</h3>
         <div style={{ display: 'flex', gap: 8 }}>
           <input value={newStaffName} onChange={e => setNewStaffName(e.target.value)} placeholder="Name" style={{ flex: 1, padding: '8px 12px', borderRadius: 6, border: '1px solid var(--border)', fontSize: 13, background: 'var(--background)', color: 'var(--foreground)' }} />
-          <select value={newStaffRole} onChange={e => setNewStaffRole(e.target.value as any)} style={{ padding: '8px 12px', borderRadius: 6, border: '1px solid var(--border)', fontSize: 13, background: 'var(--background)' }}>
+          <select value={newStaffRole} onChange={e => setNewStaffRole(e.target.value as 'teacher' | 'assistant')} style={{ padding: '8px 12px', borderRadius: 6, border: '1px solid var(--border)', fontSize: 13, background: 'var(--background)' }}>
             <option value="teacher">Teacher</option>
             <option value="assistant">Assistant</option>
           </select>
@@ -238,7 +259,7 @@ function ClassesTab({ org, classes, members, setClasses, setStatusMsg }: any) {
 
       {/* Class list */}
       {classes.map((c: Class) => {
-        const classStudents = enrolments.filter((e: any) => e.classId === c.id)
+        const classStudents = (enrolments as ClassStudent[]).filter(enrolment => enrolment.classId === c.id)
         return (
           <div key={c.id} style={{ background: 'var(--card-bg)', borderRadius: 12, padding: 20, border: '1px solid var(--border)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
@@ -247,9 +268,9 @@ function ClassesTab({ org, classes, members, setClasses, setStatusMsg }: any) {
             </div>
             {classStudents.length > 0 ? (
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                {classStudents.slice(0, 10).map((e: any) => {
-                  const s = students.find((m: OrgMember) => m.id === e.studentId)
-                  return <span key={e.studentId} style={{ fontSize: 12, padding: '4px 10px', borderRadius: 10, background: 'var(--hover)' }}>{s?.displayName || 'Unknown'}</span>
+                {classStudents.slice(0, 10).map(enrolment => {
+                  const student = students.find((member: OrgMember) => member.id === enrolment.studentId)
+                  return <span key={enrolment.studentId} style={{ fontSize: 12, padding: '4px 10px', borderRadius: 10, background: 'var(--hover)' }}>{student?.displayName || 'Unknown'}</span>
                 })}
                 {classStudents.length > 10 && <span style={{ fontSize: 12, color: 'var(--text-dim)' }}>+{classStudents.length - 10} more</span>}
               </div>
@@ -262,9 +283,38 @@ function ClassesTab({ org, classes, members, setClasses, setStatusMsg }: any) {
 }
 
 // ---------- Assignments ----------
-function AssignmentsTab({ org, members, classes, assignments, setStatusMsg }: any) {
+function AssignmentsTab({
+  org,
+  classes,
+  assignments,
+  setStatusMsg,
+}: {
+  org: Organisation
+  members: OrgMember[]
+  classes: Class[]
+  assignments: MadrasahAssignment[]
+  setStatusMsg: (message: string) => void
+}) {
   const [showForm, setShowForm] = useState(false)
-  const [form, setForm] = useState({ classId: '', title: '', type: 'new-memorisation' as const, surahStart: 78, ayahStart: 1, dueDate: '', minAttempts: 3, minAccuracy: 80 })
+  const [form, setForm] = useState<{
+    classId: string
+    title: string
+    type: MadrasahAssignment['type']
+    surahStart: number
+    ayahStart: number
+    dueDate: string
+    minAttempts: number
+    minAccuracy: number
+  }>({
+    classId: '',
+    title: '',
+    type: 'new-memorisation',
+    surahStart: 78,
+    ayahStart: 1,
+    dueDate: '',
+    minAttempts: 3,
+    minAccuracy: 80,
+  })
 
   function handleCreate() {
     addAssignment({ id: `ass-${Date.now()}`, organisationId: org.id, classId: form.classId, teacherId: 'default-user', title: form.title || 'Memorisation', type: form.type, surahStart: form.surahStart, ayahStart: form.ayahStart, surahEnd: null, ayahEnd: null, dueDate: form.dueDate || null, minAttempts: form.minAttempts, minAccuracy: form.minAccuracy, createdAt: new Date().toISOString() })
@@ -283,9 +333,9 @@ function AssignmentsTab({ org, members, classes, assignments, setStatusMsg }: an
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             <label style={{ fontSize: 13 }}>Class <select value={form.classId} onChange={e => setForm({ ...form, classId: e.target.value })} style={{ width: '100%', padding: 6, borderRadius: 6, border: '1px solid var(--border)', fontSize: 13, background: 'var(--background)', marginTop: 4 }}>
               <option value="">Select...</option>
-              {classes.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              {classes.map(classItem => <option key={classItem.id} value={classItem.id}>{classItem.name}</option>)}
             </select></label>
-            <label style={{ fontSize: 13 }}>Type <select value={form.type} onChange={e => setForm({ ...form, type: e.target.value as any })} style={{ width: '100%', padding: 6, borderRadius: 6, border: '1px solid var(--border)', fontSize: 13, background: 'var(--background)', marginTop: 4 }}>
+            <label style={{ fontSize: 13 }}>Type <select value={form.type} onChange={e => setForm({ ...form, type: e.target.value as MadrasahAssignment['type'] })} style={{ width: '100%', padding: 6, borderRadius: 6, border: '1px solid var(--border)', fontSize: 13, background: 'var(--background)', marginTop: 4 }}>
               <option value="new-memorisation">New Memorisation</option>
               <option value="revision">Revision</option>
               <option value="teacher-test">Teacher Test</option>
@@ -313,7 +363,14 @@ function AssignmentsTab({ org, members, classes, assignments, setStatusMsg }: an
 }
 
 // ---------- Review ----------
-function ReviewTab({ submissions, members, assignments }: any) {
+function ReviewTab({
+  submissions,
+  members,
+}: {
+  submissions: StudentSubmission[]
+  members: OrgMember[]
+  assignments: MadrasahAssignment[]
+}) {
   const pending = submissions.filter((s: StudentSubmission) => s.status === 'pending-review' || s.status === 'auto-approved')
   const [selected, setSelected] = useState<StudentSubmission | null>(null)
   const [comment, setComment] = useState('')
@@ -379,7 +436,16 @@ function ReviewTab({ submissions, members, assignments }: any) {
 }
 
 // ---------- Reports ----------
-function ReportsTab({ org, members, classes, assignments, submissions }: any) {
+function ReportsTab({
+  members,
+  submissions,
+}: {
+  org: Organisation
+  members: OrgMember[]
+  classes: Class[]
+  assignments: MadrasahAssignment[]
+  submissions: StudentSubmission[]
+}) {
   const students = members.filter((m: OrgMember) => m.role === 'student')
   const approved = submissions.filter((s: StudentSubmission) => s.status === 'approved')
   const avgAccuracy = approved.length > 0 ? Math.round(approved.reduce((s: number, sub: StudentSubmission) => s + (sub.accuracy ?? 0), 0) / approved.length) : 0

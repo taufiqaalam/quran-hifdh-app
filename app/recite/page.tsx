@@ -2,7 +2,20 @@
 
 import { Suspense, useEffect, useState, useRef, useCallback } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { getAllSurahs, getSurah, QURAN_SOURCES, type SurahMeta, type Ayah } from '@/lib/quran-data'
+import {
+  getAllSurahs,
+  getComparisonText,
+  getSurah,
+  QURAN_SOURCES,
+  type SurahMeta,
+  type Ayah,
+} from '@/lib/quran-data'
+import type { ExpectedWordResult, PassageResult } from '@/lib/recitation/compare'
+import {
+  getRecordingFileName,
+  getRecordingOptions,
+  MIN_RECORDING_BYTES,
+} from '@/lib/recitation/recording'
 import { saveAyahProgress, addSession } from '@/lib/store'
 import { recordReview } from '@/lib/review/store'
 import { trackEvent } from '@/lib/analytics/events'
@@ -35,6 +48,8 @@ interface Feedback {
   }[]
   mismatchCount?: number
   affectedAyat?: number[]
+  wordResults?: ExpectedWordResult[]
+  passageResults?: PassageResult[]
   suggestions: string[]
   overallTip: string
 }
@@ -57,6 +72,7 @@ function ReciteContent() {
   )
   const [surahs, setSurahs] = useState<SurahMeta[]>([])
   const [selectedAyat, setSelectedAyat] = useState<Ayah[]>([])
+  const [selectionLoading, setSelectionLoading] = useState(true)
   const [recording, setRecording] = useState(false)
   const [transcribing, setTranscribing] = useState(false)
   const [verifying, setVerifying] = useState(false)
@@ -66,7 +82,7 @@ function ReciteContent() {
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null)
   const [audioUrl, setAudioUrl] = useState<string | null>(null)
   const [audioLevel, setAudioLevel] = useState(0)
-  const [highlightedWords, setHighlightedWords] = useState<{ word: string; correct: boolean }[]>([])
+  const [highlightedWords, setHighlightedWords] = useState<ExpectedWordResult[]>([])
   const [sessionAyatCount, setSessionAyatCount] = useState(0)
   const [sessionStart] = useState(() => Date.now())
   const [sessionDuration, setSessionDuration] = useState(0)
@@ -90,7 +106,7 @@ function ReciteContent() {
     : selectionMode === 'surah'
       ? ayahCount
       : Math.max(rangeStart, parseInt(ayahTo))
-  const correctText = selectedAyat.map(item => item.textAr).join(' ')
+  const correctText = selectedAyat.map(getComparisonText).join(' ')
   const selectionLabel = selectionMode === 'surah'
     ? `Whole Surah · ${ayahCount} ayat`
     : rangeStart === rangeEnd
@@ -102,13 +118,19 @@ function ReciteContent() {
   useEffect(() => {
     if (ayahCount === 0) return
 
+    let cancelled = false
     getSurah(parseInt(selectedSurah)).then(surah => {
+      if (cancelled) return
       setSelectedAyat(
         surah?.ayat.filter(item =>
           item.ayahNumber >= rangeStart && item.ayahNumber <= rangeEnd,
         ) ?? [],
       )
+      setSelectionLoading(false)
     })
+    return () => {
+      cancelled = true
+    }
   }, [ayahCount, rangeEnd, rangeStart, selectedSurah])
 
   useEffect(() => {
@@ -118,6 +140,12 @@ function ReciteContent() {
     })
     return () => cancelAnimationFrame(frame)
   }, [feedback])
+
+  useEffect(() => {
+    return () => {
+      if (audioUrl) URL.revokeObjectURL(audioUrl)
+    }
+  }, [audioUrl])
 
   useEffect(() => {
     const base = {
@@ -216,6 +244,11 @@ function ReciteContent() {
   }, [])
 
   async function startRecording() {
+    if (selectionLoading || selectedAyat.length === 0) {
+      setError('Please wait for the selected Qur’an passage to finish loading.')
+      return
+    }
+
     setError('')
     setFeedback(null)
     trackEvent('recording_started', { route: '/recite' })
@@ -226,8 +259,20 @@ function ReciteContent() {
     setAudioLevel(0)
     chunks.current = []
 
+    let stream: MediaStream | null = null
+
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+        throw new Error('This browser does not support microphone recording.')
+      }
+
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      })
       
       // Set up audio analyser for waveform
       audioContext.current = new AudioContext()
@@ -237,26 +282,47 @@ function ReciteContent() {
       source.connect(analyserNode.current)
       updateLevel()
 
-      const recorder = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus' })
+      const recorder = new MediaRecorder(stream, getRecordingOptions())
       mediaRecorder.current = recorder
 
-      recorder.ondataavailable = (e) => chunks.current.push(e.data)
+      recorder.ondataavailable = event => {
+        if (event.data.size > 0) chunks.current.push(event.data)
+      }
+      recorder.onerror = () => {
+        setRecording(false)
+        setError('Recording stopped unexpectedly. Please try again.')
+      }
       recorder.onstop = () => {
-        const blob = new Blob(chunks.current, { type: 'audio/webm' })
+        const mimeType = recorder.mimeType || chunks.current[0]?.type || 'audio/webm'
+        const blob = new Blob(chunks.current, { type: mimeType })
         setAudioBlob(blob)
         setAudioUrl(URL.createObjectURL(blob))
-        stream.getTracks().forEach(t => t.stop())
+        stream?.getTracks().forEach(track => track.stop())
         audioContext.current?.close()
         cancelAnimationFrame(animationFrame.current)
         setAudioLevel(0)
         trackEvent('recording_completed', { route: '/recite' })
-        void processRecording(blob)
+
+        if (blob.size < MIN_RECORDING_BYTES) {
+          setError('The recording was too short to check. Recite the selected passage and try again.')
+          return
+        }
+
+        void processRecording(blob, getRecordingFileName(mimeType))
       }
 
-      recorder.start()
+      recorder.start(250)
       setRecording(true)
-    } catch {
-      setError('Microphone access denied. Allow microphone permission and try again.')
+    } catch (recordingError) {
+      stream?.getTracks().forEach(track => track.stop())
+      audioContext.current?.close()
+      cancelAnimationFrame(animationFrame.current)
+      const message = recordingError instanceof Error ? recordingError.message : ''
+      setError(
+        message.includes('support')
+          ? message
+          : 'Microphone access was unavailable. Allow microphone permission and try again.',
+      )
     }
   }
 
@@ -265,14 +331,14 @@ function ReciteContent() {
     setRecording(false)
   }
 
-  async function processRecording(blob: Blob) {
+  async function processRecording(blob: Blob, fileName = getRecordingFileName(blob.type)) {
     setTranscribing(true)
     setVerifying(false)
     setError('')
 
     try {
       const formData = new FormData()
-      formData.append('audio', blob, 'recording.webm')
+      formData.append('audio', blob, fileName)
       const res = await fetch('/api/transcribe', { method: 'POST', body: formData })
       const data = await res.json()
 
@@ -312,7 +378,7 @@ function ReciteContent() {
           ayahRef: `${selectedSurahMeta?.nameAr || ''} (${selectedSurah}:${rangeStart}-${rangeEnd})`,
           passages: selectedAyat.map(item => ({
             ayahNumber: item.ayahNumber,
-            text: item.textAr,
+            text: getComparisonText(item),
           })),
         }),
       })
@@ -320,21 +386,24 @@ function ReciteContent() {
 
       if (data.success) {
         setFeedback(data)
-        setHighlightedWords(buildHighlight(correctText, data))
+        setHighlightedWords(data.wordResults ?? [])
         trackEvent('accuracy_checked', { route: '/recite', accuracyBucket: data.accuracy >= 80 ? '90-100' : data.accuracy >= 50 ? '50-79' : '0-49' })
         
         selectedAyat.forEach(item => {
+          const ayahAccuracy = data.passageResults?.find(
+            (result: PassageResult) => result.ayahNumber === item.ayahNumber,
+          )?.accuracy ?? data.accuracy
           saveAyahProgress({
             surahId: parseInt(selectedSurah),
             ayahNumber: item.ayahNumber,
-            status: data.accuracy >= 80 ? 'memorised' : data.accuracy >= 50 ? 'reviewing' : 'learning',
-            accuracy: data.accuracy,
+            status: ayahAccuracy >= 80 ? 'memorised' : ayahAccuracy >= 50 ? 'reviewing' : 'learning',
+            accuracy: ayahAccuracy,
           })
 
           recordReview(
             parseInt(selectedSurah),
             item.ayahNumber,
-            data.accuracy || 0,
+            ayahAccuracy || 0,
             1,
             false,
           )
@@ -395,6 +464,7 @@ function ReciteContent() {
               className={selectionMode === mode ? styles.activeMode : ''}
               disabled={attemptLocked}
               onClick={() => {
+                setSelectionLoading(true)
                 setSelectionMode(mode)
                 if (mode === 'single') setAyahTo(selectedAyah)
                 clearAttempt()
@@ -412,6 +482,7 @@ function ReciteContent() {
               value={selectedSurah}
               disabled={attemptLocked}
               onChange={event => {
+                setSelectionLoading(true)
                 setSelectedSurah(event.target.value)
                 setSelectedAyah('1')
                 setAyahTo('1')
@@ -433,6 +504,7 @@ function ReciteContent() {
                 value={selectedAyah}
                 disabled={attemptLocked}
                 onChange={event => {
+                  setSelectionLoading(true)
                   const nextStart = parseInt(event.target.value)
                   setSelectedAyah(event.target.value)
                   if (selectionMode === 'single' || parseInt(ayahTo) < nextStart) {
@@ -455,6 +527,7 @@ function ReciteContent() {
                 value={ayahTo}
                 disabled={attemptLocked}
                 onChange={event => {
+                  setSelectionLoading(true)
                   setAyahTo(event.target.value)
                   clearAttempt()
                 }}
@@ -472,7 +545,11 @@ function ReciteContent() {
       </section>
 
       {/* Selected Quran text */}
-      {selectedAyat.length > 0 && (
+      {selectionLoading ? (
+        <section className={styles.quranPanel} aria-live="polite">
+          <p className={styles.readingAid}>Preparing the selected Qur’an passage…</p>
+        </section>
+      ) : selectedAyat.length > 0 && (
         <section className={styles.quranPanel} aria-label={`Selected Quran text: ${selectionLabel}`}>
           <div className={styles.quranPanelHeader}>
             <div>
@@ -497,7 +574,10 @@ function ReciteContent() {
                   dir="rtl"
                 >
                   {highlightedWords.length > 0
-                    ? renderHighlightedText(item.textIndopak, highlightedWords)
+                    ? renderHighlightedText(
+                        item.textIndopak,
+                        highlightedWords.filter(result => result.ayahNumber === item.ayahNumber),
+                      )
                     : item.textIndopak}
                 </div>
                 <p className={styles.transliteration}>{item.textTransliteration}</p>
@@ -529,6 +609,7 @@ function ReciteContent() {
               verses={selectedAyat.map(item => ({
                 surahId: item.surahId,
                 ayahNumber: item.ayahNumber,
+                text: item.textIndopak,
               }))}
             />
           </div>
@@ -555,7 +636,7 @@ function ReciteContent() {
             type="button"
             className={`${styles.recordButton} ${recording ? styles.recording : ''}`}
             onClick={recording ? stopRecording : startRecording}
-            disabled={processing}
+            disabled={processing || selectionLoading || selectedAyat.length === 0}
             aria-label={recording ? 'Stop recording' : 'Start recording'}
           >
             <span className={styles.recordButtonRing} aria-hidden="true" />
@@ -718,6 +799,7 @@ function ReciteContent() {
               if (selectionMode === 'single' && rangeStart < ayahCount) {
                 const next = rangeStart + 1
                 setSessionAyatCount(count => count + 1)
+                setSelectionLoading(true)
                 setSelectedAyah(String(next))
                 setAyahTo(String(next))
                 clearAttempt()
@@ -859,27 +941,14 @@ function getResultColour(accuracy: number): string {
   return '#ba554f'
 }
 
-// Build word-by-word highlights from the feedback
-function buildHighlight(correct: string, feedback: Feedback): { word: string; correct: boolean }[] {
-  const correctWords = feedback.correctWords || []
-  
-  // Split into words (handle Arabic properly)
-  const words = correct.split(/\s+/).filter(Boolean)
-  
-  return words.map(w => ({
-    word: w,
-    correct: correctWords.includes(w),
-  }))
-}
-
 // Render Arabic text with colour-coded words
-function renderHighlightedText(text: string, highlights: { word: string; correct: boolean }[]) {
+function renderHighlightedText(text: string, highlights: ExpectedWordResult[]) {
   const parts = text.split(/\s+/).filter(Boolean)
   
   return (
     <div style={{ direction: 'rtl' }}>
       {parts.map((word, i) => {
-        const hl = highlights.find(h => h.word === word)
+        const hl = highlights[i]
         const color = hl ? (hl.correct ? '#a97c25' : '#dc2626') : 'var(--foreground)'
         return (
           <span key={i} style={{

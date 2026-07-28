@@ -1,11 +1,9 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { getAllPlans, getCurrentPlan, formatPrice, can, usageRemaining, hasFeature, type PlanId } from '@/lib/billing/entitlements'
+import { useState } from 'react'
+import { getAllPlans, getCurrentPlan, formatPrice, usageRemaining, type PlanId } from '@/lib/billing/entitlements'
 import { getSubscription, getUsage, updatePlan, trackTranscription, trackLLMRequest } from '@/lib/billing/store'
 import Link from 'next/link'
-
-const CURRENCY_SYMBOL: Record<string, string> = { USD: '$', AUD: 'A$', GBP: '£', EUR: '€' }
 
 export default function BillingPage() {
   const [sub, setSub] = useState(getSubscription())
@@ -116,7 +114,7 @@ export default function BillingPage() {
         {plans.map(plan => {
           const price = billingCycle === 'monthly' ? plan.priceMonthly : plan.priceYearly
           const isCurrent = currentPlan.id === plan.id
-          const features = Object.entries(plan.features).filter(([_, v]) => v === true).map(([k]) => k)
+          const features = Object.entries(plan.features).filter(([, value]) => value === true).map(([key]) => key)
           return (
             <div key={plan.id} style={{
               background: isCurrent ? 'var(--primary-light)' : 'var(--card-bg)',
@@ -168,7 +166,7 @@ export default function BillingPage() {
                   <td style={{ padding: '8px 12px' }}>{key.replace(/([A-Z])/g, ' $1').trim()}</td>
                   {getAllPlans().map(p => (
                     <td key={p.id} style={{ textAlign: 'center', padding: '8px 12px' }}>
-                      {(p.features as any)[key] ? '✅' : '—'}
+                      {p.features[key] ? '✅' : '—'}
                     </td>
                   ))}
                 </tr>

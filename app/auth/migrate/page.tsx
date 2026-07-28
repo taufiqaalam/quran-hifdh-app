@@ -5,6 +5,16 @@ import { useAuth } from '@/lib/supabase/auth-context'
 import { supabase } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import type { AyahProgress, Session } from '@/lib/store'
+
+function readLocalArray<T>(key: string): T[] {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(key) || '[]')
+    return Array.isArray(value) ? value as T[] : []
+  } catch {
+    return []
+  }
+}
 
 export default function MigratePage() {
   const { user, loading } = useAuth()
@@ -19,13 +29,16 @@ export default function MigratePage() {
   }, [user, loading, router])
 
   useEffect(() => {
-    const progress = JSON.parse(localStorage.getItem('quran-progress') || '[]')
-    const sessions = JSON.parse(localStorage.getItem('quran-sessions') || '[]')
-    setLocalData({ progress: progress.length, sessions: sessions.length })
+    const frame = requestAnimationFrame(() => {
+      const progress = readLocalArray<AyahProgress>('quran-progress')
+      const sessions = readLocalArray<Session>('quran-sessions')
+      setLocalData({ progress: progress.length, sessions: sessions.length })
+    })
+    return () => cancelAnimationFrame(frame)
   }, [])
 
   async function handleMigrate() {
-    if (!user) return
+    if (!user || !supabase) return
     setMigrating(true)
     setError('')
 
@@ -44,9 +57,9 @@ export default function MigratePage() {
       }
 
       // Migrate ayah progress
-      const progress = JSON.parse(localStorage.getItem('quran-progress') || '[]')
+      const progress = readLocalArray<AyahProgress>('quran-progress')
       if (progress.length > 0) {
-        const rows = progress.map((p: any) => ({
+        const rows = progress.map(p => ({
           user_id: user.id,
           surah_number: p.surahId,
           ayah_number: p.ayahNumber,
@@ -62,9 +75,9 @@ export default function MigratePage() {
       }
 
       // Migrate sessions
-      const sessions = JSON.parse(localStorage.getItem('quran-sessions') || '[]')
+      const sessions = readLocalArray<Session>('quran-sessions')
       if (sessions.length > 0) {
-        const sessionRows = sessions.map((s: any) => ({
+        const sessionRows = sessions.map(s => ({
           user_id: user.id,
           started_at: s.date || new Date().toISOString(),
           completed_at: s.date || null,
@@ -107,8 +120,12 @@ export default function MigratePage() {
 
       setMigrated(true)
       localStorage.setItem('quran-migrated', 'true')
-    } catch (e: any) {
-      setError(e.message || 'Migration failed. Please try again.')
+    } catch (migrationError) {
+      setError(
+        migrationError instanceof Error
+          ? migrationError.message
+          : 'Migration failed. Please try again.',
+      )
     }
     setMigrating(false)
   }

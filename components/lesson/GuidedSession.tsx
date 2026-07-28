@@ -3,7 +3,12 @@
 import { useState, useEffect, useRef } from 'react'
 import { getLesson, updateLessonItem, updateLesson, todayDateString, saveLesson } from '@/lib/lesson/store'
 import { generateDailyLesson } from '@/lib/lesson/generator'
-import { getAyah, type Ayah } from '@/lib/quran-data'
+import { getAyah, getComparisonText, type Ayah } from '@/lib/quran-data'
+import {
+  getRecordingFileName,
+  getRecordingOptions,
+  MIN_RECORDING_BYTES,
+} from '@/lib/recitation/recording'
 import { saveAyahProgress, addSession } from '@/lib/store'
 import type { DailyLesson, LessonStep, LessonItem } from '@/lib/lesson/types'
 import { getStepLabel } from '@/lib/lesson/types'
@@ -21,7 +26,6 @@ export default function GuidedSession() {
   const [recitedText, setRecitedText] = useState('')
   const [feedback, setFeedback] = useState<{ accuracy: number } | null>(null)
   const [error, setError] = useState('')
-  const [audioBlob, setAudioBlob] = useState<Blob | null>(null)
   const [audioUrl, setAudioUrl] = useState<string | null>(null)
   const [sessionComplete, setSessionComplete] = useState(false)
   const [startedAt] = useState(() => Date.now())
@@ -58,6 +62,12 @@ export default function GuidedSession() {
     }
   }, [currentSurahId, currentAyahNumber])
 
+  useEffect(() => {
+    return () => {
+      if (audioUrl) URL.revokeObjectURL(audioUrl)
+    }
+  }, [audioUrl])
+
   // Find next step
   function findNextStep(fromKey: LessonStep['key']): LessonStep['key'] {
     const steps: LessonStep['key'][] = ['warmup', 'review', 'new', 'final-test', 'summary']
@@ -73,25 +83,55 @@ export default function GuidedSession() {
     setError('')
     setFeedback(null)
     setRecitedText('')
-    setAudioBlob(null)
     setAudioUrl(null)
     chunks.current = []
 
+    let stream: MediaStream | null = null
+
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      const recorder = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus' })
-      mediaRecorder.current = recorder
-      recorder.ondataavailable = (e) => chunks.current.push(e.data)
-      recorder.onstop = () => {
-        const blob = new Blob(chunks.current, { type: 'audio/webm' })
-        setAudioBlob(blob)
-        setAudioUrl(URL.createObjectURL(blob))
-        stream.getTracks().forEach(t => t.stop())
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+        throw new Error('This browser does not support microphone recording.')
       }
-      recorder.start()
+
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      })
+      const recorder = new MediaRecorder(stream, getRecordingOptions())
+      mediaRecorder.current = recorder
+      recorder.ondataavailable = event => {
+        if (event.data.size > 0) chunks.current.push(event.data)
+      }
+      recorder.onerror = () => {
+        setRecording(false)
+        setError('Recording stopped unexpectedly. Please try again.')
+      }
+      recorder.onstop = () => {
+        const mimeType = recorder.mimeType || chunks.current[0]?.type || 'audio/webm'
+        const blob = new Blob(chunks.current, { type: mimeType })
+        setAudioUrl(URL.createObjectURL(blob))
+        stream?.getTracks().forEach(track => track.stop())
+
+        if (blob.size < MIN_RECORDING_BYTES) {
+          setError('The recording was too short to check. Recite the ayah and try again.')
+          return
+        }
+
+        void processRecording(blob, getRecordingFileName(mimeType))
+      }
+      recorder.start(250)
       setRecording(true)
-    } catch {
-      setError('Microphone access denied.')
+    } catch (recordingError) {
+      stream?.getTracks().forEach(track => track.stop())
+      const message = recordingError instanceof Error ? recordingError.message : ''
+      setError(
+        message.includes('support')
+          ? message
+          : 'Microphone access was unavailable. Allow permission and try again.',
+      )
     }
   }
 
@@ -100,32 +140,52 @@ export default function GuidedSession() {
     setRecording(false)
   }
 
-  async function handleTranscribe() {
-    if (!audioBlob) return
+  async function processRecording(blob: Blob, fileName: string) {
     setTranscribing(true)
+    setVerifying(false)
     setError('')
     try {
       const formData = new FormData()
-      formData.append('audio', audioBlob, 'recording.webm')
+      formData.append('audio', blob, fileName)
       const res = await fetch('/api/transcribe', { method: 'POST', body: formData })
       const data = await res.json()
-      if (data.success) setRecitedText(data.text)
-      else setError(data.error || 'Transcription failed.')
+      if (!data.success || !data.text) {
+        setError(data.error || 'Transcription failed.')
+        return
+      }
+
+      const transcript = data.text as string
+      setRecitedText(transcript)
+      setTranscribing(false)
+      setVerifying(true)
+      await verifyTranscript(transcript)
     } catch {
       setError('Could not reach the transcription service.')
+    } finally {
+      setTranscribing(false)
+      setVerifying(false)
     }
-    setTranscribing(false)
   }
 
-  async function handleVerify() {
-    if (!recitedText || !ayah) return
-    setVerifying(true)
+  async function verifyTranscript(transcript: string) {
+    if (!transcript || !ayah) {
+      setError('The selected ayah could not be prepared for comparison.')
+      return
+    }
     setError('')
     try {
       const res = await fetch('/api/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ recitedText, correctText: ayah.textAr, ayahRef: `${currentItem?.surahId}:${currentItem?.ayahNumber}` }),
+        body: JSON.stringify({
+          recitedText: transcript,
+          correctText: getComparisonText(ayah),
+          ayahRef: `${currentItem?.surahId}:${currentItem?.ayahNumber}`,
+          passages: [{
+            ayahNumber: ayah.ayahNumber,
+            text: getComparisonText(ayah),
+          }],
+        }),
       })
       const data = await res.json()
       if (data.success) {
@@ -145,6 +205,21 @@ export default function GuidedSession() {
             attempts: (currentItem.attempts || 0) + 1,
             status: accuracy >= 80 ? 'completed' : accuracy >= 50 ? 'pending' : 'pending',
           })
+          setLesson(currentLesson => currentLesson ? {
+            ...currentLesson,
+            items: currentLesson.items.map(item =>
+              item.surahId === currentItem.surahId
+              && item.ayahNumber === currentItem.ayahNumber
+              && item.type === currentItem.type
+                ? {
+                    ...item,
+                    accuracy,
+                    attempts: (item.attempts || 0) + 1,
+                    status: accuracy >= 80 ? 'completed' : 'pending',
+                  }
+                : item,
+            ),
+          } : null)
         }
       } else {
         setError(data.error || 'Verification failed.')
@@ -152,22 +227,32 @@ export default function GuidedSession() {
     } catch {
       setError('Could not reach the verification service.')
     }
-    setVerifying(false)
   }
 
   function handleNext() {
     if (!lesson || !currentItem) return
 
     // Mark current as completed if not already
+    const completedAt = new Date().toISOString()
     updateLessonItem(todayDateString(), currentItem.surahId, currentItem.ayahNumber, {
       status: 'completed',
-      completedAt: new Date().toISOString(),
+      completedAt,
     })
+    const nextLesson: DailyLesson = {
+      ...lesson,
+      items: lesson.items.map(item =>
+        item.surahId === currentItem.surahId
+        && item.ayahNumber === currentItem.ayahNumber
+        && item.type === currentItem.type
+          ? { ...item, status: 'completed', completedAt }
+          : item,
+      ),
+    }
+    setLesson(nextLesson)
 
     // Reset recording state
     setFeedback(null)
     setRecitedText('')
-    setAudioBlob(null)
     setAudioUrl(null)
 
     // Move to next item in current step
@@ -177,7 +262,7 @@ export default function GuidedSession() {
       // Move to next step
       const next = findNextStep(currentStep)
       if (next === 'summary') {
-        finishSession()
+        finishSession(nextLesson)
       } else {
         setCurrentStep(next)
         setCurrentItemIdx(0)
@@ -185,10 +270,10 @@ export default function GuidedSession() {
     }
   }
 
-  function finishSession() {
-    if (!lesson) return
-    const completed = lesson.items.filter(i => i.status === 'completed').length
-    const accuracies = lesson.items.filter(i => i.accuracy !== null).map(i => i.accuracy!)
+  function finishSession(completedLesson = lesson) {
+    if (!completedLesson) return
+    const completed = completedLesson.items.filter(i => i.status === 'completed').length
+    const accuracies = completedLesson.items.filter(i => i.accuracy !== null).map(i => i.accuracy!)
     const avgAcc = accuracies.length > 0 ? Math.round(accuracies.reduce((s, a) => s + a, 0) / accuracies.length) : 0
     const duration = Math.max(1, Math.round((Date.now() - startedAt) / 60000))
 
@@ -285,6 +370,7 @@ export default function GuidedSession() {
         <button
           className={`guided-mic-button ${recording ? 'is-recording' : ''}`}
           onClick={recording ? stopRecording : startRecording}
+          disabled={transcribing || verifying}
           aria-label={recording ? 'Stop recording' : 'Start recording'}
         >
           {recording ? (
@@ -293,9 +379,19 @@ export default function GuidedSession() {
             <Mic aria-hidden="true" />
           )}
         </button>
-        <strong>{recording ? 'Recording now' : 'Recite this āyah'}</strong>
+        <strong>
+          {recording
+            ? 'Recording now'
+            : transcribing || verifying
+              ? 'Preparing your result'
+              : 'Recite this āyah'}
+        </strong>
         <p>
-          {recording ? 'Tap once more when you are finished.' : 'Begin when you feel ready.'}
+          {recording
+            ? 'Tap once more when you are finished.'
+            : transcribing || verifying
+              ? 'No extra buttons are needed.'
+              : 'Begin when you feel ready.'}
         </p>
       </div>
 
@@ -303,15 +399,6 @@ export default function GuidedSession() {
       {audioUrl && !recitedText && (
         <div style={{ textAlign: 'center', marginBottom: 12 }}>
           <audio src={audioUrl} controls style={{ width: '100%', maxWidth: 400, height: 36 }} />
-        </div>
-      )}
-
-      {/* Transcribe */}
-      {audioBlob && !recitedText && (
-        <div style={{ textAlign: 'center', marginBottom: 12 }}>
-          <button className="guided-primary-action" onClick={handleTranscribe} disabled={transcribing}>
-            {transcribing ? 'Creating transcript…' : 'Transcribe recitation'}
-          </button>
         </div>
       )}
 
@@ -325,12 +412,12 @@ export default function GuidedSession() {
         </div>
       )}
 
-      {/* Verify */}
-      {recitedText && !feedback && (
-        <div style={{ textAlign: 'center', marginBottom: 12 }}>
-          <button className="guided-primary-action guided-gold-action" onClick={handleVerify} disabled={verifying}>
-            {verifying ? 'Comparing words…' : 'Check textual accuracy'}
-          </button>
+      {(transcribing || verifying) && (
+        <div role="status" aria-live="polite" style={{ textAlign: 'center', marginBottom: 12 }}>
+          <strong>{transcribing ? 'Creating your Arabic transcript…' : 'Comparing your words…'}</strong>
+          <p style={{ color: 'var(--text-dim)', fontSize: 13 }}>
+            Your result will appear automatically.
+          </p>
         </div>
       )}
 

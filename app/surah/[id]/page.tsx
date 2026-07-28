@@ -77,6 +77,7 @@ export default function SurahPage() {
         verses={surah.ayat.map(ayah => ({
           surahId: ayah.surahId,
           ayahNumber: ayah.ayahNumber,
+          text: ayah.textIndopak,
         }))}
       />
 

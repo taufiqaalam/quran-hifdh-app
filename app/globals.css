@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 :root {
+  --font-inter: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-amiri: Amiri, "Noto Naskh Arabic", "Traditional Arabic", serif;
   --background: #faf8f2;
   --foreground: #171510;
   --primary: #181713;

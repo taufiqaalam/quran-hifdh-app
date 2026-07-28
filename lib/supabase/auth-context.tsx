@@ -1,11 +1,12 @@
 'use client'
 
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react'
+import type { Session, User } from '@supabase/supabase-js'
 import { supabase, hasSupabase } from '@/lib/supabase/client'
 
 interface AuthState {
-  user: any | null
-  session: any | null
+  user: User | null
+  session: Session | null
   loading: boolean
   isAnonymous: boolean
 }
@@ -34,19 +35,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({
     user: null,
     session: null,
-    loading: true,
+    loading: hasSupabase,
     isAnonymous: true,
   })
 
   useEffect(() => {
     // If Supabase isn't configured, skip auth entirely
     if (!hasSupabase || !supabase) {
-      setState({ user: null, session: null, loading: false, isAnonymous: true })
       return
     }
+    const client = supabase
 
     // Check existing session
-    supabase.auth.getSession().then((result: any) => {
+    client.auth.getSession().then(result => {
       const session = result?.data?.session
       setState({
         user: session?.user ?? null,
@@ -57,7 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })
 
     // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event: any, session: any) => {
+    const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
       setState({
         user: session?.user ?? null,
         session,

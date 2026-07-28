@@ -21,13 +21,16 @@ export default function ProgressPage() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    const p = getAyahProgress()
-    const s = getStats()
-    setProgress(p)
-    setStats(s)
-    setStreak(getStreak())
-    setNeedReview(s.needReview)
-    setLoading(false)
+    const frame = requestAnimationFrame(() => {
+      const p = getAyahProgress()
+      const s = getStats()
+      setProgress(p)
+      setStats(s)
+      setStreak(getStreak())
+      setNeedReview(s.needReview)
+      setLoading(false)
+    })
+    return () => cancelAnimationFrame(frame)
   }, [])
 
   if (loading) return <div style={{ textAlign: 'center', padding: 40, color: 'var(--text-dim)' }}>Loading...</div>

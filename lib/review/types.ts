@@ -15,6 +15,8 @@
  *   5 = effortless recall
  */
 
+import { calendarDaysBetween, localDateString } from '../date'
+
 export type ReviewGrade = 0 | 1 | 2 | 3 | 4 | 5
 
 export interface ReviewState {
@@ -99,8 +101,7 @@ export function difficultyLabel(easeFactor: number): string {
 
 export function getNextReviewLabel(nextReviewAt: string | null): string {
   if (!nextReviewAt) return 'Not scheduled'
-  const today = new Date().toISOString().split('T')[0]
-  const diff = Math.round((new Date(nextReviewAt).getTime() - new Date(today).getTime()) / 86400000)
+  const diff = calendarDaysBetween(localDateString(), nextReviewAt)
   if (diff < 0) return `Overdue by ${Math.abs(diff)} day(s)`
   if (diff === 0) return 'Due today'
   if (diff === 1) return 'Due tomorrow'

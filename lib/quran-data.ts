@@ -12,6 +12,7 @@
  */
 
 import metadataPayload from '@/public/quran/meta.json'
+import { stripLeadingBasmala } from '@/lib/recitation/compare'
 
 export interface Ayah {
   id: number
@@ -51,6 +52,17 @@ export const QURAN_SOURCES = {
   translationEdition: 'en.sahih',
   translationName: 'Saheeh International',
 } as const
+
+/**
+ * Al Quran Cloud includes the Bismillah at the start of the first ayah of most
+ * surahs, while the Indo-Pak verse text and chapter-recitation timings treat it
+ * separately. Keep the source text intact, but remove that hidden prefix for
+ * comparison everywhere except Al-Fatihah, where it is Ayah 1.
+ */
+export function getComparisonText(ayah: Ayah): string {
+  if (ayah.surahId === 1 || ayah.ayahNumber !== 1) return ayah.textAr.trim()
+  return stripLeadingBasmala(ayah.textAr)
+}
 
 const cachedSurahs = new Map<number, Surah>()
 

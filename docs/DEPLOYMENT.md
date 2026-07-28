@@ -28,6 +28,10 @@ STRIPE_SECRET_KEY=...
 STRIPE_WEBHOOK_SECRET=...
 ```
 
+Billing is intentionally demo-only in this release. The checkout and webhook
+routes reject live payment processing until the Stripe SDK, signature
+verification and a persistent server-side subscription store are implemented.
+
 ## Supabase
 
 Run `supabase/001_schema.sql` in the Supabase SQL editor and follow
@@ -38,6 +42,7 @@ external users.
 
 ```bash
 npm install
+npm test
 npm run lint
 npm run build
 ```

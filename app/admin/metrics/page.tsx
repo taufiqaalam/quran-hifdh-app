@@ -5,12 +5,29 @@ import { getStoredEvents, clearStoredEvents, getFunnelSummary } from '@/lib/anal
 import type { AnalyticsEvent } from '@/lib/analytics/events'
 import Link from 'next/link'
 
+interface StoredFeedback {
+  category?: string
+  timestamp?: string
+  context?: string
+  message?: string
+}
+
+function getStoredFeedback(): StoredFeedback[] {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem('quran-feedback') || '[]')
+    return Array.isArray(value) ? value as StoredFeedback[] : []
+  } catch {
+    return []
+  }
+}
+
 export default function AdminMetricsPage() {
   const [events, setEvents] = useState<AnalyticsEvent[]>([])
   const [filter, setFilter] = useState('')
 
   useEffect(() => {
-    setEvents(getStoredEvents())
+    const frame = requestAnimationFrame(() => setEvents(getStoredEvents()))
+    return () => cancelAnimationFrame(frame)
   }, [])
 
   const funnel = getFunnelSummary(events)
@@ -34,8 +51,7 @@ export default function AdminMetricsPage() {
   const returnRate = uniqueDays.size > 1 ? `${Math.round(((uniqueDays.size - 1) / Math.max(1, uniqueDays.size)) * 100)}%` : 'N/A'
 
   // Feedback
-  let feedback: any[] = []
-  try { feedback = JSON.parse(localStorage.getItem('quran-feedback') || '[]') } catch {}
+  const feedback = getStoredFeedback()
 
   const filteredEvents = filter
     ? events.filter(e => e.name.includes(filter) || e.properties.route?.includes(filter))
@@ -127,7 +143,7 @@ export default function AdminMetricsPage() {
       {feedback.length > 0 && (
         <div style={{ background: 'var(--card-bg)', borderRadius: 12, padding: 20, border: '1px solid var(--border)', marginBottom: 20 }}>
           <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 12 }}>💬 Recent Feedback</h2>
-          {feedback.slice(-10).reverse().map((f: any, i: number) => (
+          {feedback.slice(-10).reverse().map((f, i) => (
             <div key={i} style={{ padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
               <div style={{ fontSize: 11, color: 'var(--text-dim)', marginBottom: 2 }}>
                 [{f.category}] {f.timestamp ? new Date(f.timestamp).toLocaleDateString() : ''}

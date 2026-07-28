@@ -15,6 +15,7 @@
 
 import type { ReviewState, ReviewGrade } from './types'
 import { createInitialReviewState } from './types'
+import { addLocalDays, calendarDaysBetween } from '../date'
 
 /**
  * Update the review schedule based on a grade.
@@ -70,9 +71,9 @@ export function updateReviewSchedule(
   // Calculate next review date
   if (next.interval > 0 && grade < 3) {
     // Failed items return tomorrow
-    next.nextReviewAt = addDays(reviewDate, 1)
+    next.nextReviewAt = addLocalDays(reviewDate, 1)
   } else if (next.interval > 0) {
-    next.nextReviewAt = addDays(reviewDate, next.interval)
+    next.nextReviewAt = addLocalDays(reviewDate, next.interval)
   }
 
   return next
@@ -131,7 +132,7 @@ export function markAsEasy(state: ReviewState, today: string): ReviewState {
 export function reviewTomorrow(state: ReviewState, today: string): ReviewState {
   return {
     ...state,
-    nextReviewAt: addDays(today, 1),
+    nextReviewAt: addLocalDays(today, 1),
     lastReviewedAt: today,
   }
 }
@@ -141,14 +142,6 @@ export function reviewTomorrow(state: ReviewState, today: string): ReviewState {
  */
 export function resetReviewHistory(): ReviewState {
   return createInitialReviewState()
-}
-
-// ---------- helpers ----------
-
-function addDays(dateStr: string, days: number): string {
-  const d = new Date(dateStr + 'T12:00:00') // Use noon to avoid timezone issues
-  d.setDate(d.getDate() + days)
-  return d.toISOString().split('T')[0]
 }
 
 /**
@@ -164,6 +157,5 @@ export function isDue(item: ReviewState, date: string): boolean {
  */
 export function daysOverdue(item: ReviewState, today: string): number {
   if (!item.nextReviewAt) return 0
-  const diff = Math.round((new Date(today).getTime() - new Date(item.nextReviewAt).getTime()) / 86400000)
-  return Math.max(0, diff)
+  return Math.max(0, calendarDaysBetween(item.nextReviewAt, today))
 }

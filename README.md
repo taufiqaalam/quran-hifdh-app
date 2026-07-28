@@ -73,6 +73,7 @@ Copy `.env.example` to `.env.local` and configure the services you use.
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `OPENAI_API_KEY` | For recitation feedback | Audio transcription and guidance |
+| `OPENAI_TRANSCRIPTION_MODEL` | Optional | Primary transcription model; defaults to `gpt-4o-transcribe` |
 | `NEXT_PUBLIC_SUPABASE_URL` | Optional | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Optional | Browser-safe Supabase key |
 | `SUPABASE_SERVICE_ROLE_KEY` | Optional, server only | Protected server operations |
@@ -98,6 +99,7 @@ For the complete product guide, open `/how-it-works` in the application.
 
 ```bash
 npm run dev
+npm test
 npm run lint
 npm run build
 npm run start
@@ -120,6 +122,7 @@ docs/                    Architecture and deployment documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [Deployment](docs/DEPLOYMENT.md)
+- [Testing and release checks](docs/TESTING.md)
 - [Supabase setup](SETUP_SUPABASE.md)
 - [Tajwīd research design](TAJWEED_RESEARCH_DESIGN.md)
 
@@ -128,6 +131,7 @@ docs/                    Architecture and deployment documentation
 Before submitting changes:
 
 ```bash
+npm test
 npm run lint
 npm run build
 ```

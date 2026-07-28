@@ -5,6 +5,8 @@
  * Data persists in the user's browser across sessions.
  */
 
+import { addLocalDays, localDateString } from './date'
+
 export interface AyahProgress {
   surahId: number
   ayahNumber: number
@@ -77,13 +79,16 @@ export function getStreak(): number {
   const sessions = getSessions()
   if (sessions.length === 0) return 0
   const uniqueDays = [...new Set(sessions.map(s => s.date.split('T')[0]))].sort().reverse()
-  const today = new Date().toISOString().split('T')[0]
-  const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0]
+  const today = localDateString()
+  const yesterday = addLocalDays(today, -1)
   if (uniqueDays[0] !== today && uniqueDays[0] !== yesterday) return 0
   let streak = 0
   let checkDate = uniqueDays[0]
   for (const day of uniqueDays) {
-    if (day === checkDate) { streak++; const d = new Date(checkDate); d.setDate(d.getDate() - 1); checkDate = d.toISOString().split('T')[0] }
+    if (day === checkDate) {
+      streak++
+      checkDate = addLocalDays(checkDate, -1)
+    }
     else break
   }
   return streak

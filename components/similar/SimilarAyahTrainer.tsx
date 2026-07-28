@@ -12,9 +12,7 @@ import Link from 'next/link'
 const MODES: { key: TrainMode; label: string; icon: string }[] = [
   { key: 'choose-continuation', label: 'Choose Continuation', icon: '🔀' },
   { key: 'identify-surah', label: 'Identify the Surah', icon: '🔍' },
-  { key: 'recite-distinguishing-word', label: 'Distinguishing Word', icon: '✏️' },
   { key: 'compare-side-by-side', label: 'Side by Side', icon: '📑' },
-  { key: 'mixed-test', label: 'Mixed Test', icon: '🎯' },
 ]
 
 export default function SimilarAyahTrainer() {
@@ -23,7 +21,6 @@ export default function SimilarAyahTrainer() {
   const [mode, setMode] = useState<TrainMode>('compare-side-by-side')
   const [step, setStep] = useState<'select' | 'train' | 'result'>('select')
   const [ayahTexts, setAyahTexts] = useState<Record<string, string>>({})
-  const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null)
   const [answered, setAnswered] = useState(false)
   const [score, setScore] = useState(0)
   const [total, setTotal] = useState(0)
@@ -31,17 +28,17 @@ export default function SimilarAyahTrainer() {
   const [summary, setSummary] = useState({ total: 0, mastered: 0, familiar: 0, learning: 0 })
 
   useEffect(() => {
-    const approved = getApprovedGroups()
-    // Filter to relevant groups (user has memorised at least one member)
-    const progress = getAyahProgress()
-    const memorisedSurahs = new Set(progress.filter(p => p.status === 'memorised' || (p.accuracy ?? 0) >= 80).map(p => p.surahId))
-
-    const relevant = approved.filter(g =>
-      g.members.some(m => memorisedSurahs.has(m.surahNumber)) || g.members.length <= 2
-    )
-
-    setGroups(relevant.length > 0 ? relevant : approved)
-    setSummary(getSimilarSummary())
+    const frame = requestAnimationFrame(() => {
+      const approved = getApprovedGroups()
+      const progress = getAyahProgress()
+      const memorisedSurahs = new Set(progress.filter(p => p.status === 'memorised' || (p.accuracy ?? 0) >= 80).map(p => p.surahId))
+      const relevant = approved.filter(g =>
+        g.members.some(m => memorisedSurahs.has(m.surahNumber)) || g.members.length <= 2
+      )
+      setGroups(relevant.length > 0 ? relevant : approved)
+      setSummary(getSimilarSummary())
+    })
+    return () => cancelAnimationFrame(frame)
   }, [])
 
   async function loadAyahText(member: GroupMember): Promise<string> {
@@ -53,7 +50,6 @@ export default function SimilarAyahTrainer() {
     setCurrentGroup(group)
     setStep('train')
     setAnswered(false)
-    setSelectedAnswer(null)
     setFeedback('')
 
     // Load all ayah texts for this group
@@ -67,7 +63,6 @@ export default function SimilarAyahTrainer() {
 
   function handleSelect(index: number) {
     if (answered) return
-    setSelectedAnswer(index)
     setAnswered(true)
     setTotal(t => t + 1)
 
@@ -84,9 +79,18 @@ export default function SimilarAyahTrainer() {
     }
   }
 
+  function handleComparisonReviewed() {
+    if (!currentGroup || answered) return
+    setAnswered(true)
+    setTotal(value => value + 1)
+    setScore(value => value + 1)
+    setFeedback('✅ Differences reviewed. Try to recall the distinguishing words.')
+    recordSimilarAttempt(currentGroup.id, true)
+    setSummary(getSimilarSummary())
+  }
+
   function handleNext() {
     setAnswered(false)
-    setSelectedAnswer(null)
     setFeedback('')
     // Pick next group
     const remaining = groups.filter(g => g.id !== currentGroup?.id)
@@ -110,9 +114,30 @@ export default function SimilarAyahTrainer() {
           Dataset v1.0.0 · {groups.length} groups · {summary.mastered} mastered
         </p>
 
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
+          {MODES.map(item => (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => setMode(item.key)}
+              style={{
+                padding: '8px 12px',
+                borderRadius: 8,
+                border: `1px solid ${mode === item.key ? 'var(--primary)' : 'var(--border)'}`,
+                background: mode === item.key ? 'var(--primary-light)' : 'var(--card-bg)',
+                color: 'var(--foreground)',
+                cursor: 'pointer',
+                fontSize: 12,
+              }}
+            >
+              {item.icon} {modeLabel(item.key)}
+            </button>
+          ))}
+        </div>
+
         <div style={{ display: 'grid', gap: 8, marginBottom: 24 }}>
           {groups.map(group => {
-            const prog = group.id ? true : false
+            const progress = getSimilarProgress(group.id)
             return (
               <button key={group.id} onClick={() => handleStart(group)}
                 style={{
@@ -135,6 +160,7 @@ export default function SimilarAyahTrainer() {
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 4 }}>
                   {group.members.length} passages · {group.members.map(m => `${m.surahNumber}:${m.ayahNumber}`).join(', ')}
+                  {' · '}{progress.masteryLevel}
                 </div>
               </button>
             )
@@ -217,6 +243,24 @@ export default function SimilarAyahTrainer() {
                 </div>
               )
             })}
+            {!answered && (
+              <button
+                type="button"
+                onClick={handleComparisonReviewed}
+                style={{
+                  width: '100%',
+                  padding: '10px',
+                  background: 'var(--primary)',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: 8,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                I reviewed the differences
+              </button>
+            )}
           </div>
         )}
 

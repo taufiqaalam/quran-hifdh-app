@@ -3,6 +3,7 @@
  */
 
 import type { TestResult, TestQuestion, TestMode, TestDifficulty, HintType } from './types'
+import { localDateString } from '../date'
 
 const RESULTS_KEY = 'quran-test-results'
 
@@ -95,7 +96,7 @@ export function computeTestResult(
 
   return {
     id: `test-${Date.now()}`,
-    date: new Date().toISOString().split('T')[0],
+    date: localDateString(),
     mode,
     difficulty,
     totalQuestions: completed.length,

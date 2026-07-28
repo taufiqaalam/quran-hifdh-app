@@ -1,14 +1,16 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
-import { getAllReviewItems, getReviewState, saveReviewState, recordReview, getReviewHistory, importLegacyProgress } from '@/lib/review/store'
-import { buildDueQueue, estimateReviewTime } from '@/lib/review/scheduler'
-import { isDue, daysOverdue, updateReviewSchedule } from '@/lib/review/sm2'
+import { useState, useEffect } from 'react'
+import { getAllReviewItems, recordReview, getReviewHistory, importLegacyProgress } from '@/lib/review/store'
+import { buildDueQueue } from '@/lib/review/scheduler'
 import type { ReviewGrade, ReviewMode } from '@/lib/review/types'
 import type { ReviewItem as ReviewItemType } from '@/lib/review/scheduler'
 import { gradeLabel, gradeColor, difficultyLabel, getNextReviewLabel } from '@/lib/review/types'
 import { getAyah } from '@/lib/quran-data'
 import Link from 'next/link'
+import type { Ayah } from '@/lib/quran-data'
+import type { ReviewState } from '@/lib/review/types'
+import { localDateString } from '@/lib/date'
 
 const MODES: { key: ReviewMode; label: string; icon: string }[] = [
   { key: 'normal', label: 'Normal', icon: '📖' },
@@ -29,35 +31,42 @@ export default function ReviewSessionPage() {
   const [showExplain, setShowExplain] = useState(false)
   const [sessionComplete, setSessionComplete] = useState(false)
   const [completedCount, setCompletedCount] = useState(0)
-  const [history, setHistory] = useState<any>(null)
+  const [history, setHistory] = useState<{
+    state: ReviewState
+    accuracy: number | null
+    lastReviewedAt: string | null
+  } | null>(null)
   const [loaded, setLoaded] = useState(false)
 
   useEffect(() => {
-    // Import legacy progress to SM-2 (one-time)
-    importLegacyProgress()
-    
-    const items = getAllReviewItems()
-    const today = new Date().toISOString().split('T')[0]
-    const due = buildDueQueue(items, today, { mode, maxItems: 20, maxMinutes: 30 })
-    setQueue(due)
-    setCurrentIdx(0)
-    setLoaded(true)
+    const frame = requestAnimationFrame(() => {
+      importLegacyProgress()
+      const items = getAllReviewItems()
+      const due = buildDueQueue(items, localDateString(), { mode, maxItems: 20, maxMinutes: 30 })
+      setQueue(due)
+      setCurrentIdx(0)
+      setLoaded(true)
+    })
+    return () => cancelAnimationFrame(frame)
   }, [mode])
 
   const current = queue[currentIdx]
 
   useEffect(() => {
     if (!current) return
-    getAyah(current.surahId, current.ayahNumber).then((a: any) => {
+    getAyah(current.surahId, current.ayahNumber).then((a: Ayah | null) => {
       if (a) {
         setAyahText(mode === 'blind' ? '' : a.textIndopak)
         setShowAyah(mode !== 'blind')
       }
     })
-    setHistory(getReviewHistory(current.surahId, current.ayahNumber))
-    setSelectedGrade(null)
-    setShowExplain(false)
-  }, [current?.surahId, current?.ayahNumber, mode])
+    const frame = requestAnimationFrame(() => {
+      setHistory(getReviewHistory(current.surahId, current.ayahNumber))
+      setSelectedGrade(null)
+      setShowExplain(false)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [current, mode])
 
   function handleGrade(grade: ReviewGrade) {
     if (!current) return
