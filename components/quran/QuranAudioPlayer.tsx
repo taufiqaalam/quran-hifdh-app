@@ -177,15 +177,8 @@ export default function QuranAudioPlayer({
     if (audio && Number.isFinite(audio.duration)) {
       audio.currentTime = startTime
       setCurrentTime(startTime)
-      if (playbackRequested.current && !timingLoading) {
-        audio.play().catch(() => {
-          playbackRequested.current = false
-          setIsPlaying(false)
-          setLoadError(true)
-        })
-      }
     }
-  }, [currentTiming, timingLoading])
+  }, [currentTiming])
 
   useEffect(() => {
     const audio = audioRef.current
@@ -203,7 +196,7 @@ export default function QuranAudioPlayer({
       setIsPlaying(false)
       setLoadError(true)
     })
-  }, [audioUrl, timingLoading])
+  }, [audioUrl, currentTiming, timingLoading])
 
   function moveTo(index: number, autoplay: boolean) {
     if (index < 0 || index >= verses.length) return
