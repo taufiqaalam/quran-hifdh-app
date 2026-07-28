@@ -16,7 +16,7 @@ export interface TranscriptionResult {
 }
 
 export async function transcribeAudio(audioBlob: Blob): Promise<TranscriptionResult> {
-  const apiKey = process.env.OPENAI_API_KEY || process.env.NEXT_PUBLIC_OPENAI_API_KEY
+  const apiKey = process.env.OPENAI_API_KEY
 
   if (!apiKey) {
     return {

@@ -1,14 +1,40 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import Link from "next/link";
+import { useEffect, useState } from 'react'
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import { Menu, Mic, Moon, Sun, X } from 'lucide-react'
+import FloatingNoor from '@/components/teacher/FloatingNoor'
+
+const PRIMARY_LINKS = [
+  { href: '/', label: 'Dashboard' },
+  { href: '/how-it-works', label: 'How it works' },
+  { href: '/lesson', label: 'Lesson' },
+  { href: '/review', label: 'Review' },
+  { href: '/test', label: 'Test' },
+  { href: '/progress', label: 'Progress' },
+]
+
+const MORE_LINKS = [
+  { href: '/insights', label: 'Insights' },
+  { href: '/similar', label: 'Similar ayat' },
+  { href: '/family', label: 'Family' },
+  { href: '/madrasah', label: 'Madrasah' },
+  { href: '/account', label: 'Account' },
+  { href: '/billing', label: 'Plans & billing' },
+]
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname()
   const [theme, setTheme] = useState<'light' | 'dark'>('light')
+  const [menuOpen, setMenuOpen] = useState(false)
 
   useEffect(() => {
     const saved = localStorage.getItem('quran-theme') as 'light' | 'dark' | null
-    if (saved) setTheme(saved)
+    if (!saved) return
+
+    const frame = requestAnimationFrame(() => setTheme(saved))
+    return () => cancelAnimationFrame(frame)
   }, [])
 
   useEffect(() => {
@@ -16,41 +42,119 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     localStorage.setItem('quran-theme', theme)
   }, [theme])
 
+  const isActive = (href: string) =>
+    href === '/' ? pathname === '/' : pathname.startsWith(href)
+
   return (
     <>
-      <nav style={{
-        background: 'var(--nav-bg)',
-        borderBottom: '1px solid var(--border)',
-        padding: '12px 24px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        position: 'sticky',
-        top: 0,
-        zIndex: 50,
-        transition: 'background 0.3s',
-      }}>
-        <Link href="/" style={{ fontWeight: 800, fontSize: 18, color: 'var(--primary)', textDecoration: 'none' }}>
-          🕋 Quran Hifdh
-        </Link>
-        <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-          <Link href="/" style={{ color: 'var(--foreground)', textDecoration: 'none', fontSize: 14 }}>Dashboard</Link>
-          <Link href="/lesson" style={{ color: 'var(--foreground)', textDecoration: 'none', fontSize: 14 }}>Lesson</Link>
-          <Link href="/recite" style={{ color: 'var(--foreground)', textDecoration: 'none', fontSize: 14 }}>Recite</Link>
-          <Link href="/progress" style={{ color: 'var(--foreground)', textDecoration: 'none', fontSize: 14 }}>Progress</Link>
-          <Link href="/account" style={{ color: 'var(--foreground)', textDecoration: 'none', fontSize: 14 }}>Account</Link>
-          <button onClick={() => setTheme(t => t === 'light' ? 'dark' : 'light')} style={{
-            background: 'var(--card-bg)', border: '1px solid var(--border)',
-            borderRadius: 6, padding: '4px 10px', cursor: 'pointer',
-            fontSize: 16, color: 'var(--foreground)',
-          }}>
-            {theme === 'light' ? '🌙' : '☀️'}
-          </button>
-        </div>
-      </nav>
-      <main style={{ maxWidth: 1200, margin: '0 auto', padding: '24px 16px' }}>
+      <header className="app-header">
+        <nav className="app-nav" aria-label="Main navigation">
+          <Link href="/" className="brand" aria-label="Quran Hifdh home">
+            <span className="brand-mark" aria-hidden="true">
+              <span>ق</span>
+            </span>
+            <span className="brand-copy">
+              <strong>Quran Hifdh</strong>
+              <small>AI-powered Hifdh companion</small>
+            </span>
+          </Link>
+
+          <div className="desktop-nav">
+            <div className="primary-links">
+              {PRIMARY_LINKS.map(link => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={`nav-link ${isActive(link.href) ? 'active' : ''}`}
+                >
+                  {link.label}
+                </Link>
+              ))}
+              <details className="more-menu">
+                <summary className="nav-link">More</summary>
+                <div className="more-menu-panel">
+                  {MORE_LINKS.map(link => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={isActive(link.href) ? 'active' : ''}
+                  onClick={() => setMenuOpen(false)}
+                >
+                      {link.label}
+                    </Link>
+                  ))}
+                </div>
+              </details>
+            </div>
+
+            <div className="nav-actions">
+              <button
+                type="button"
+                className="icon-button"
+                onClick={() => setTheme(current => current === 'light' ? 'dark' : 'light')}
+                aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+                title={theme === 'light' ? 'Dark mode' : 'Light mode'}
+              >
+                {theme === 'light'
+                  ? <Moon size={18} aria-hidden="true" />
+                  : <Sun size={18} aria-hidden="true" />}
+              </button>
+              <Link href="/recite" className="recite-button">
+                <Mic size={16} aria-hidden="true" />
+                Recite
+              </Link>
+            </div>
+          </div>
+
+          <div className="mobile-actions">
+            <button
+              type="button"
+              className="icon-button"
+              onClick={() => setTheme(current => current === 'light' ? 'dark' : 'light')}
+              aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+            >
+              {theme === 'light'
+                ? <Moon size={18} aria-hidden="true" />
+                : <Sun size={18} aria-hidden="true" />}
+            </button>
+            <button
+              type="button"
+              className="menu-button"
+              onClick={() => setMenuOpen(open => !open)}
+              aria-expanded={menuOpen}
+              aria-controls="mobile-navigation"
+            >
+              {menuOpen
+                ? <X size={17} aria-hidden="true" />
+                : <Menu size={17} aria-hidden="true" />}
+              <span>{menuOpen ? 'Close' : 'Menu'}</span>
+            </button>
+          </div>
+        </nav>
+
+        {menuOpen && (
+          <nav id="mobile-navigation" className="mobile-nav" aria-label="Mobile navigation">
+            {[...PRIMARY_LINKS, ...MORE_LINKS].map(link => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={isActive(link.href) ? 'active' : ''}
+              >
+                {link.label}
+              </Link>
+            ))}
+            <Link href="/recite" className="mobile-recite-button" onClick={() => setMenuOpen(false)}>
+              <Mic size={16} aria-hidden="true" />
+              Start reciting
+            </Link>
+          </nav>
+        )}
+      </header>
+
+      <main className={`app-main ${pathname === '/' ? 'dashboard-main' : 'feature-main'}`}>
         {children}
       </main>
+      <FloatingNoor />
     </>
   )
 }

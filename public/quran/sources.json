@@ -1,0 +1,26 @@
+{
+  "generatedAt": "2026-07-27T11:21:54.777Z",
+  "provider": "Al Quran Cloud",
+  "providerUrl": "https://alquran.cloud/api",
+  "editions": {
+    "arabic": {
+      "identifier": "quran-uthmani",
+      "label": "Uthmani Arabic",
+      "provider": "Al Quran Cloud",
+      "url": "https://api.alquran.cloud/v1/quran/quran-uthmani"
+    },
+    "transliteration": {
+      "identifier": "en.transliteration",
+      "label": "English Transliteration",
+      "provider": "Al Quran Cloud",
+      "url": "https://api.alquran.cloud/v1/quran/en.transliteration"
+    },
+    "translation": {
+      "identifier": "en.sahih",
+      "label": "Saheeh International",
+      "provider": "Al Quran Cloud",
+      "url": "https://api.alquran.cloud/v1/quran/en.sahih"
+    }
+  },
+  "notice": "Transliteration is a reading aid and is not a substitute for learning Quranic Arabic or studying with a qualified teacher."
+}

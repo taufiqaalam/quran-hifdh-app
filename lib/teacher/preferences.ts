@@ -23,6 +23,7 @@ export function getTeacherPreferences(): TeacherPreference {
 export function saveTeacherPreferences(prefs: TeacherPreference): void {
   if (typeof window === 'undefined') return
   localStorage.setItem(PREF_KEY, JSON.stringify(prefs))
+  window.dispatchEvent(new Event('quran-teacher-updated'))
 }
 
 export function setTeacherEnabled(enabled: boolean): void {

@@ -1,6 +1,8 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useRef, useCallback } from 'react'
+import Image from 'next/image'
+import { Minus, Settings } from 'lucide-react'
 import type { TeacherState, TeacherContext, TeacherPreference } from '@/lib/teacher/types'
 import { getTeacherMessage } from '@/lib/teacher/messages'
 import { getTeacherPreferences, saveTeacherPreferences } from '@/lib/teacher/preferences'
@@ -23,8 +25,14 @@ interface VirtualTeacherProps {
   actionLabel?: string
   /** Callback when action button is clicked */
   onAction?: () => void
+  /** Optional secondary action for prominent teacher presentations */
+  secondaryActionLabel?: string
+  /** Callback for the secondary action */
+  onSecondaryAction?: () => void
   /** Additional CSS class */
   className?: string
+  /** Presentation style for each part of the application */
+  variant?: 'default' | 'studio' | 'home'
 }
 
 // ---------- helpers ----------
@@ -39,10 +47,10 @@ function buildContext(override?: Partial<TeacherContext>): TeacherContext {
   try {
     const raw = localStorage.getItem('quran-sessions')
     if (raw) {
-      const sessions = JSON.parse(raw)
+      const sessions = JSON.parse(raw) as Array<{ date?: string; ayatReviewed?: number }>
       ayatToday = sessions
-        .filter((ses: any) => ses.date?.startsWith(today))
-        .reduce((sum: number, ses: any) => sum + (ses.ayatReviewed || 0), 0)
+        .filter((session) => session.date?.startsWith(today))
+        .reduce((sum, session) => sum + (session.ayatReviewed || 0), 0)
     }
   } catch { /* ignore */ }
 
@@ -51,10 +59,13 @@ function buildContext(override?: Partial<TeacherContext>): TeacherContext {
   try {
     const raw = localStorage.getItem('quran-sessions')
     if (raw) {
-      const sessions = JSON.parse(raw)
+      const sessions = JSON.parse(raw) as Array<{ date?: string }>
       if (sessions.length > 0) {
-        const lastDate = new Date(sessions[sessions.length - 1].date)
-        daysSince = Math.floor((Date.now() - lastDate.getTime()) / 86400000)
+        const lastSessionDate = sessions[sessions.length - 1].date
+        if (lastSessionDate) {
+          const lastDate = new Date(lastSessionDate)
+          daysSince = Math.floor((Date.now() - lastDate.getTime()) / 86400000)
+        }
       }
     }
   } catch { /* ignore */ }
@@ -78,33 +89,33 @@ function buildContext(override?: Partial<TeacherContext>): TeacherContext {
 
 // ---------- avatar state indicator ----------
 
-function avatarEmoji(state: TeacherState): string {
-  switch (state) {
-    case 'welcome':
-    case 'ready_to_begin':
-    case 'returning_after_absence':
-      return '🍃'
-    case 'listening':
-      return '👂'
-    case 'processing':
-      return '🤔'
-    case 'correct':
-    case 'daily_goal_complete':
-      return '🌟'
-    case 'minor_mistakes':
-      return '📖'
-    case 'needs_practice':
-      return '💪'
-    case 'session_complete':
-      return '🎉'
-  }
-}
-
 function avatarGlowClass(state: TeacherState): string {
   if (state === 'correct' || state === 'daily_goal_complete' || state === 'session_complete') return 'teacher-glow-success'
   if (state === 'needs_practice' || state === 'minor_mistakes') return 'teacher-glow-attention'
   if (state === 'welcome' || state === 'ready_to_begin') return 'teacher-glow-welcome'
   return ''
+}
+
+function teacherStatusLabel(state: TeacherState): string {
+  switch (state) {
+    case 'listening':
+      return 'Listening'
+    case 'processing':
+      return 'Reviewing your recitation'
+    case 'correct':
+    case 'daily_goal_complete':
+      return 'Well done'
+    case 'minor_mistakes':
+      return 'Nearly there'
+    case 'needs_practice':
+      return 'Let’s practise'
+    case 'session_complete':
+      return 'Session complete'
+    case 'returning_after_absence':
+      return 'Welcome back'
+    default:
+      return 'Ready when you are'
+  }
 }
 
 // ---------- component ----------
@@ -117,7 +128,10 @@ export default function VirtualTeacher({
   showAction = false,
   actionLabel,
   onAction,
+  secondaryActionLabel,
+  onSecondaryAction,
   className = '',
+  variant = 'default',
 }: VirtualTeacherProps) {
   const [minimised, setMinimised] = useState(false)
   const [prefs, setPrefs] = useState<TeacherPreference>(prefsOverride || getTeacherPreferences())
@@ -182,7 +196,7 @@ export default function VirtualTeacher({
             fontSize: 13, color: 'var(--text-dim)',
           }}
         >
-          🍃 Enable Teacher
+          Enable Noor
         </button>
       </div>
     )
@@ -201,7 +215,7 @@ export default function VirtualTeacher({
             cursor: 'pointer', fontSize: 22, lineHeight: 1,
           }}
         >
-          {avatarEmoji(state)}
+          <span className="quran-text" lang="ar">ن</span>
         </button>
         <button
           onClick={handleEnabledToggle}
@@ -216,6 +230,215 @@ export default function VirtualTeacher({
           ✕ Disable
         </button>
       </div>
+    )
+  }
+
+  if (variant === 'home') {
+    return (
+      <section
+        className={`home-teacher ${className}`}
+        role="region"
+        aria-label={`${prefs.teacherName}, your personal Hifdh companion`}
+      >
+        <div className="home-teacher-pattern" aria-hidden="true" />
+
+        {showSettings && (
+          <div className="home-teacher-settings" role="dialog" aria-label="Companion preferences">
+            <div className="studio-teacher-settings-heading">
+              <strong>Companion preferences</strong>
+              <button onClick={handleSettingsToggle} aria-label="Close companion preferences">×</button>
+            </div>
+            <label>
+              <span>Companion name</span>
+              <input
+                type="text"
+                value={prefs.teacherName}
+                onChange={handleNameChange}
+                maxLength={20}
+                aria-label="Companion name"
+              />
+            </label>
+            <label>
+              <span>Guidance</span>
+              <select
+                value={prefs.guidanceLevel}
+                onChange={handleGuidanceChange}
+                aria-label="Guidance level"
+              >
+                <option value="minimal">Minimal</option>
+                <option value="normal">Normal</option>
+                <option value="detailed">Detailed</option>
+              </select>
+            </label>
+            <label className="studio-teacher-check">
+              <input
+                type="checkbox"
+                checked={prefs.animationsEnabled}
+                onChange={handleAnimToggle}
+              />
+              <span>Subtle motion</span>
+            </label>
+            <label className="studio-teacher-check">
+              <input
+                type="checkbox"
+                checked={prefs.enabled}
+                onChange={handleEnabledToggle}
+              />
+              <span>Show Noor throughout the app</span>
+            </label>
+          </div>
+        )}
+
+        <div className="home-teacher-identity">
+          <div
+            className={`home-teacher-character ${avatarGlowClass(state)} ${idleAnim ? 'teacher-idle' : ''}`}
+          >
+            <Image
+              src="/companions/noor-guide.png"
+              alt={`${prefs.teacherName}, your faceless Qur’an companion`}
+              width={210}
+              height={315}
+              priority
+            />
+          </div>
+          <span className="home-teacher-orbit" aria-hidden="true" />
+          <div className="home-teacher-name">
+            <small>Your Qur’an companion</small>
+            <strong>{prefs.teacherName}</strong>
+          </div>
+        </div>
+
+        <div className="home-teacher-copy" ref={bubbleRef}>
+          <span className="home-teacher-status">
+            <i aria-hidden="true" />
+            {teacherStatusLabel(state)}
+          </span>
+          <p className="home-teacher-kicker">Guidance that remembers your journey</p>
+          <h2>{message}</h2>
+
+          <div className="home-teacher-actions">
+            {showAction && onAction && (
+              <button className="home-teacher-primary" onClick={onAction}>
+                <span aria-hidden="true">اقرأ</span>
+                {actionLabel || 'Begin'}
+              </button>
+            )}
+            {secondaryActionLabel && onSecondaryAction && (
+              <button className="home-teacher-secondary" onClick={onSecondaryAction}>
+                {secondaryActionLabel}
+                <span aria-hidden="true">→</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="home-teacher-capabilities" aria-label="How Noor supports you">
+          <span>Plans today’s lesson</span>
+          <span>Remembers weak āyāt</span>
+          <span>Keeps revision on track</span>
+        </div>
+
+        <button
+          className="home-teacher-settings-button"
+          onClick={handleSettingsToggle}
+          aria-label="Companion preferences"
+          aria-expanded={showSettings}
+        >
+          Personalise Noor
+        </button>
+      </section>
+    )
+  }
+
+  if (variant === 'studio') {
+    return (
+      <section
+        className={`studio-teacher ${className}`}
+        role="region"
+        aria-label={`${prefs.teacherName}, your virtual Hifdh guide`}
+      >
+        {showSettings && (
+          <div className="studio-teacher-settings" role="dialog" aria-label="Teacher settings">
+            <div className="studio-teacher-settings-heading">
+              <strong>Guide preferences</strong>
+              <button onClick={handleSettingsToggle} aria-label="Close guide preferences">×</button>
+            </div>
+            <label>
+              <span>Guide name</span>
+              <input
+                type="text"
+                value={prefs.teacherName}
+                onChange={handleNameChange}
+                maxLength={20}
+                aria-label="Teacher name"
+              />
+            </label>
+            <label>
+              <span>Guidance</span>
+              <select
+                value={prefs.guidanceLevel}
+                onChange={handleGuidanceChange}
+                aria-label="Guidance level"
+              >
+                <option value="minimal">Minimal</option>
+                <option value="normal">Normal</option>
+                <option value="detailed">Detailed</option>
+              </select>
+            </label>
+            <label className="studio-teacher-check">
+              <input
+                type="checkbox"
+                checked={prefs.animationsEnabled}
+                onChange={handleAnimToggle}
+              />
+              <span>Subtle motion</span>
+            </label>
+          </div>
+        )}
+
+        <div className="studio-teacher-identity">
+          <div
+            className={`studio-teacher-portrait ${avatarGlowClass(state)} ${idleAnim ? 'teacher-idle' : ''}`}
+          >
+            <Image
+              src="/companions/noor-guide.png"
+              alt=""
+              width={64}
+              height={96}
+            />
+          </div>
+          <div>
+            <span>Your Hifdh guide</span>
+            <strong>{prefs.teacherName}</strong>
+          </div>
+        </div>
+
+        <div className="studio-teacher-message" ref={bubbleRef}>
+          <span className="studio-teacher-status">
+            <i aria-hidden="true" />
+            {teacherStatusLabel(state)}
+          </span>
+          <p>{message}</p>
+          {showAction && onAction && (
+            <button className="studio-teacher-action" onClick={onAction}>
+              {actionLabel || 'Begin'}
+            </button>
+          )}
+        </div>
+
+        <div className="studio-teacher-controls">
+          <button
+            onClick={handleSettingsToggle}
+            aria-label="Teacher settings"
+            title="Guide preferences"
+          >
+            <Settings aria-hidden="true" />
+          </button>
+          <button onClick={handleToggle} aria-label="Minimise teacher" title="Minimise Noor">
+            <Minus aria-hidden="true" />
+          </button>
+        </div>
+      </section>
     )
   }
 
@@ -303,7 +526,6 @@ export default function VirtualTeacher({
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0 }}>
           <div
             className={`teacher-avatar ${avatarGlowClass(state)} ${idleAnim ? 'teacher-idle' : ''}`}
-            aria-hidden="true"
             style={{
               width: 52, height: 52, borderRadius: '50%',
               background: 'linear-gradient(135deg, var(--primary), var(--secondary))',
@@ -312,7 +534,13 @@ export default function VirtualTeacher({
               transition: 'transform 0.3s',
             }}
           >
-            {avatarEmoji(state)}
+            <Image
+              className="teacher-avatar-image"
+              src="/companions/noor-guide.png"
+              alt=""
+              width={48}
+              height={72}
+            />
           </div>
           <span
             style={{

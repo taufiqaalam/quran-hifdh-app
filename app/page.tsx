@@ -1,160 +1,242 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { getAllSurahs, type SurahMeta } from '@/lib/quran-data'
+import { useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
+import { getAllSurahs, QURAN_SOURCES, type SurahMeta } from '@/lib/quran-data'
 import { getStats, getStreak, getTotalSessions } from '@/lib/store'
+import { trackEvent } from '@/lib/analytics/events'
 import VirtualTeacher from '@/components/teacher/VirtualTeacher'
 import TodaysLessonCard from '@/components/lesson/TodaysLessonCard'
-import Link from 'next/link'
+import DueReviewCard from '@/components/review/DueReviewCard'
+import styles from './dashboard.module.css'
+
+interface DashboardStats {
+  total: number
+  learning: number
+  reviewing: number
+  memorised: number
+  averageAccuracy: number
+  needReview: number
+}
+
+const EMPTY_STATS: DashboardStats = {
+  total: 0,
+  learning: 0,
+  reviewing: 0,
+  memorised: 0,
+  averageAccuracy: 0,
+  needReview: 0,
+}
 
 export default function Dashboard() {
   const [surahs, setSurahs] = useState<SurahMeta[]>([])
-  const [stats, setStats] = useState({ total: 0, learning: 0, reviewing: 0, memorised: 0, averageAccuracy: 0 })
+  const [stats, setStats] = useState<DashboardStats>(EMPTY_STATS)
   const [streak, setStreak] = useState(0)
-  const [needReview, setNeedReview] = useState(0)
   const [totalSessions, setTotalSessions] = useState(0)
   const [loading, setLoading] = useState(true)
+  const [query, setQuery] = useState('')
 
   useEffect(() => {
-    getAllSurahs().then(data => {
-      setSurahs(data)
-      const s = getStats()
-      setStats(s)
-      setStreak(getStreak())
-      setNeedReview(s.needReview)
-      setTotalSessions(getTotalSessions())
-      setLoading(false)
-    })
+    getAllSurahs()
+      .then(data => {
+        setSurahs(data)
+        setStats(getStats())
+        setStreak(getStreak())
+        setTotalSessions(getTotalSessions())
+      })
+      .finally(() => setLoading(false))
+
+    trackEvent('app_opened', { route: '/' })
   }, [])
 
-  if (loading) return <div style={{ textAlign: 'center', padding: 60, color: 'var(--text-dim)' }}>Loading...</div>
+  const filteredSurahs = useMemo(() => {
+    const normalized = query.trim().toLowerCase()
+    if (!normalized) return surahs
 
-  const totalAyat = surahs.reduce((sum, s) => sum + s.ayahCount, 0)
-  const memorisedPercent = totalAyat > 0 ? Math.round((stats.memorised / totalAyat) * 100) : 0
+    return surahs.filter(surah =>
+      `${surah.id} ${surah.nameEn} ${surah.nameTrans} ${surah.nameAr}`
+        .toLowerCase()
+        .includes(normalized),
+    )
+  }, [query, surahs])
+
+  const totalAyat = surahs.reduce((sum, surah) => sum + surah.ayahCount, 0)
+  const memorisedPercent =
+    totalAyat > 0 ? Math.round((stats.memorised / totalAyat) * 100) : 0
+
+  if (loading) {
+    return (
+      <div className={styles.loadingShell} aria-label="Loading dashboard">
+        <div className={styles.loadingHero} />
+        <div className={styles.loadingGrid}>
+          <span />
+          <span />
+          <span />
+        </div>
+      </div>
+    )
+  }
 
   return (
-    <div>
-      <div style={{ marginBottom: 24 }}>
-        <h1 style={{ fontSize: 28, fontWeight: 800, marginBottom: 4 }}>بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</h1>
-        <p style={{ color: 'var(--text-dim)', fontSize: 14 }}>Your Quran memorisation journey</p>
-      </div>
-      <TodaysLessonCard />
+    <div className={styles.dashboard}>
+      <section className={styles.welcome}>
+        <div>
+          <p className={styles.eyebrow}>Assalāmu ʿalaykum · welcome back</p>
+          <h1>Continue your journey with the Qur’an</h1>
+          <p className={styles.intro}>
+            Memorise with a clear plan, practise with confidence, and return to
+            every āyah before it fades.
+          </p>
+        </div>
+        <p className={`${styles.bismillah} quran-text`} lang="ar" dir="rtl">
+          بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
+        </p>
+      </section>
+
       <VirtualTeacher
-        state={streak > 0 && streak < 3 ? 'ready_to_begin' : streak >= 3 ? 'returning_after_absence' : (totalSessions === 0 ? 'welcome' : 'ready_to_begin')}
-        showAction={true}
-        actionLabel="🎤 Begin Today's Lesson"
-        onAction={() => window.location.href = '/lesson'}
+        variant="home"
+        className={styles.noorSpotlight}
+        state={
+          totalSessions === 0
+            ? 'welcome'
+            : streak >= 3
+              ? 'ready_to_begin'
+              : 'returning_after_absence'
+        }
+        showAction
+        actionLabel="Begin today’s lesson"
+        onAction={() => window.location.assign('/lesson')}
+        secondaryActionLabel="See how Noor guides you"
+        onSecondaryAction={() => window.location.assign('/how-it-works')}
         contextOverride={{
           streak,
           ayatCompletedToday: 0,
-          weakAyahCount: 0,
+          weakAyahCount: stats.needReview,
           totalMemorised: stats.memorised,
           averageAccuracy: stats.averageAccuracy,
           totalSessions,
         }}
       />
 
-      {/* Top Row: Streak + Stats */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 12, marginBottom: 24 }}>
-        <StreakCard streak={streak} />
-        <StatCard label="Sessions" value={totalSessions.toString()} color="var(--secondary)" />
-        <StatCard label="Memorised" value={`${stats.memorised}`} color="var(--success)" />
-        <StatCard label="To Review" value={needReview.toString()} color="var(--danger)" />
-        <StatCard label="Accuracy" value={`${stats.averageAccuracy}%`} color="var(--primary)" />
-      </div>
-
-      <div style={{ background: 'var(--card-bg)', borderRadius: 12, padding: 20, border: '1px solid var(--border)', marginBottom: 24 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-          <span style={{ fontWeight: 600, fontSize: 14 }}>Overall Progress</span>
-          <span style={{ color: 'var(--text-dim)', fontSize: 14 }}>{stats.memorised} / {totalAyat} ayat</span>
-        </div>
-        <div style={{ height: 10, background: 'var(--border)', borderRadius: 5, overflow: 'hidden' }}>
-          <div style={{ height: '100%', width: `${memorisedPercent}%`, background: 'linear-gradient(90deg, var(--primary), var(--success))', borderRadius: 5, transition: 'width 0.5s' }} />
-        </div>
-      </div>
-
-      {needReview > 0 && (
-        <Link href="/progress" style={{ textDecoration: 'none' }}>
-          <div style={{ background: 'var(--danger-bg)', border: '1px solid var(--danger)', borderRadius: 10, padding: 16, marginBottom: 24 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
-                <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--danger)' }}>📋 Need Review</span>
-                <p style={{ fontSize: 13, color: 'var(--text-dim)', marginTop: 2 }}>{needReview} ayat below 70% accuracy</p>
-              </div>
-              <span style={{ color: 'var(--danger)', fontSize: 20, fontWeight: 800 }}>{needReview}</span>
-            </div>
+      <section className={styles.dailyPlan} aria-labelledby="daily-plan-heading">
+        <div className={styles.sectionHeading}>
+          <div>
+            <p className={styles.eyebrow}>Prepared by Noor</p>
+            <h2 id="daily-plan-heading">Your next best steps</h2>
           </div>
-        </Link>
-      )}
+          <p className={styles.sectionIntro}>
+            Follow the guided lesson or reinforce what is due today.
+          </p>
+        </div>
+        <div className={styles.learningColumn}>
+          <TodaysLessonCard />
+          <DueReviewCard />
+        </div>
+      </section>
 
-      <div style={{ background: 'var(--card-bg)', borderRadius: 12, padding: 20, border: '1px solid var(--border)', marginBottom: 24 }}>
-        <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8 }}>📊 Activity</h2>
-        <p style={{ fontSize: 13, color: 'var(--text-dim)' }}>
-          {totalSessions > 0
-            ? `${totalSessions} sessions · ${stats.total} ayat reviewed · ${stats.averageAccuracy}% avg accuracy`
-            : 'Start reciting to build your history!'}
-        </p>
-        <Link href="/recite" style={{
-          display: 'inline-block', marginTop: 10, background: 'var(--primary)', color: 'white',
-          padding: '8px 20px', borderRadius: 6, textDecoration: 'none', fontSize: 13, fontWeight: 600
-        }}>🎤 Start Reciting</Link>
-      </div>
+      <section className={styles.statsSection} aria-labelledby="progress-heading">
+        <div className={styles.sectionHeading}>
+          <div>
+            <p className={styles.eyebrow}>Your progress</p>
+            <h2 id="progress-heading">Small steps, kept consistently</h2>
+          </div>
+          <Link href="/progress">View full progress <span aria-hidden="true">→</span></Link>
+        </div>
 
-      <div style={{ background: 'linear-gradient(135deg, var(--secondary), var(--primary))', borderRadius: 12, padding: 24, color: 'white', marginBottom: 24 }}>
-        <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 8 }}>📖 Surah An-Naba — 9-Day Plan</h2>
-        <p style={{ opacity: 0.9, fontSize: 13, marginBottom: 12 }}>Ayat 1–21 memorisation tracker</p>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(9, 1fr)', gap: 4, marginBottom: 12 }}>
-          {Array.from({ length: 9 }, (_, i) => (
-            <div key={i} style={{ background: 'rgba(255,255,255,0.15)', borderRadius: 6, padding: '6px 2px', textAlign: 'center', fontSize: 11, fontWeight: 600 }}>
-              D{i + 1}
-            </div>
+        <div className={styles.statGrid}>
+          <MetricCard label="Current streak" value={`${streak} days`} detail="Keep returning, even briefly" accent="gold" />
+          <MetricCard label="Memorised" value={String(stats.memorised)} detail={`${memorisedPercent}% of the Qur’an`} accent="green" />
+          <MetricCard label="Due for review" value={String(stats.needReview)} detail="Ayat needing reinforcement" accent="rose" />
+          <MetricCard label="Average accuracy" value={`${stats.averageAccuracy}%`} detail={`${totalSessions} completed sessions`} accent="blue" />
+        </div>
+
+        <div className={styles.overallProgress}>
+          <div>
+            <span>Overall memorisation</span>
+            <strong>{stats.memorised.toLocaleString()} of {totalAyat.toLocaleString()} ayat</strong>
+          </div>
+          <div
+            className={styles.progressTrack}
+            role="progressbar"
+            aria-label="Overall Quran memorisation"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={memorisedPercent}
+          >
+            <span style={{ width: `${memorisedPercent}%` }} />
+          </div>
+        </div>
+      </section>
+
+      <section className={styles.library} aria-labelledby="surah-library-heading">
+        <div className={styles.libraryHeading}>
+          <div>
+            <p className={styles.eyebrow}>Qur’an library</p>
+            <h2 id="surah-library-heading">Choose a sūrah</h2>
+            <p>Read the Uthmani Arabic, transliteration and English meaning together.</p>
+          </div>
+          <label className={styles.searchBox}>
+            <span className="sr-only">Search surahs</span>
+            <span aria-hidden="true">⌕</span>
+            <input
+              value={query}
+              onChange={event => setQuery(event.target.value)}
+              placeholder="Search by name or number"
+            />
+          </label>
+        </div>
+
+        <div className={styles.surahGrid}>
+          {filteredSurahs.map(surah => (
+            <Link key={surah.id} href={`/surah/${surah.id}`} className={styles.surahCard}>
+              <span className={styles.surahNumber}>{surah.id}</span>
+              <span className={styles.surahNames}>
+                <strong>{surah.nameEn}</strong>
+                <small>{surah.nameTrans}</small>
+                <small>{surah.ayahCount} ayat · {surah.revelationType}</small>
+              </span>
+              <span className={`${styles.surahArabic} quran-text`} lang="ar" dir="rtl">
+                {surah.nameAr.replace(/^سُورَةُ\s*/u, '')}
+              </span>
+            </Link>
           ))}
         </div>
-        <Link href="/surah/78" style={{
-          background: 'rgba(255,255,255,0.2)', color: 'white', padding: '8px 20px',
-          borderRadius: 6, textDecoration: 'none', fontSize: 13, fontWeight: 600, display: 'inline-block'
-        }}>Open An-Naba →</Link>
-      </div>
 
-      <h2 style={{ fontSize: 20, fontWeight: 700, marginBottom: 16 }}>All Surahs</h2>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 12 }}>
-        {surahs.map(surah => (
-          <Link key={surah.id} href={`/surah/${surah.id}`} style={{ textDecoration: 'none' }}>
-            <div style={{ background: 'var(--card-bg)', borderRadius: 10, padding: 16, border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', transition: 'box-shadow 0.2s' }}
-              onMouseEnter={e => e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.08)'}
-              onMouseLeave={e => e.currentTarget.style.boxShadow = 'none'}
-            >
-              <div>
-                <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--foreground)' }}>{surah.nameAr}</div>
-                <div style={{ fontSize: 12, color: 'var(--text-dim)' }}>{surah.nameEn}</div>
-                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>{surah.ayahCount} ayat · {surah.revelationType}</div>
-              </div>
-              <div style={{ fontSize: 24 }}>{surah.id}</div>
-            </div>
-          </Link>
-        ))}
-      </div>
+        {filteredSurahs.length === 0 && (
+          <p className={styles.emptySearch}>No sūrah matches “{query}”.</p>
+        )}
+
+        <div className={styles.sourceNote}>
+          <span aria-hidden="true">◈</span>
+          <p>
+            Arabic: <strong>Uthmani</strong> · Transliteration: <strong>English Transliteration</strong> ·
+            Meaning: <strong>{QURAN_SOURCES.translationName}</strong> — sourced from{' '}
+            <a href={QURAN_SOURCES.providerUrl} target="_blank" rel="noreferrer">
+              {QURAN_SOURCES.provider}
+            </a>.
+          </p>
+        </div>
+      </section>
     </div>
   )
 }
 
-function StreakCard({ streak }: { streak: number }) {
-  const emoji = streak >= 7 ? '🔥' : streak >= 3 ? '🔥' : streak > 0 ? '💪' : '○'
+function MetricCard({
+  label,
+  value,
+  detail,
+  accent,
+}: {
+  label: string
+  value: string
+  detail: string
+  accent: 'gold' | 'green' | 'rose' | 'blue'
+}) {
   return (
-    <div style={{ background: 'var(--card-bg)', borderRadius: 10, padding: 16, border: '1px solid var(--border)' }}>
-      <div style={{ fontSize: 11, color: 'var(--text-dim)', marginBottom: 4 }}>Streak</div>
-      <div style={{ fontSize: 24, fontWeight: 800, color: streak > 0 ? 'var(--warning)' : 'var(--text-dim)' }}>
-        {emoji} {streak}d
-      </div>
-    </div>
-  )
-}
-
-function StatCard({ label, value, color }: { label: string; value: string; color: string }) {
-  return (
-    <div style={{ background: 'var(--card-bg)', borderRadius: 10, padding: 16, border: '1px solid var(--border)' }}>
-      <div style={{ fontSize: 11, color: 'var(--text-dim)', marginBottom: 4 }}>{label}</div>
-      <div style={{ fontSize: 22, fontWeight: 800, color }}>{value}</div>
-    </div>
+    <article className={`${styles.metricCard} ${styles[accent]}`}>
+      <span>{label}</span>
+      <strong>{value}</strong>
+      <small>{detail}</small>
+    </article>
   )
 }

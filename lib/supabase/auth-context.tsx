@@ -1,12 +1,11 @@
 'use client'
 
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react'
-import { supabase } from '@/lib/supabase/client'
-import type { User, Session } from '@supabase/supabase-js'
+import { supabase, hasSupabase } from '@/lib/supabase/client'
 
 interface AuthState {
-  user: User | null
-  session: Session | null
+  user: any | null
+  session: any | null
   loading: boolean
   isAnonymous: boolean
 }
@@ -18,16 +17,18 @@ interface AuthContextValue extends AuthState {
   refreshUser: () => Promise<void>
 }
 
-const AuthContext = createContext<AuthContextValue>({
+const defaultAuth: AuthContextValue = {
   user: null,
   session: null,
-  loading: true,
+  loading: false,
   isAnonymous: true,
   signIn: async () => ({}),
   signInWithGoogle: async () => {},
   signOut: async () => {},
   refreshUser: async () => {},
-})
+}
+
+const AuthContext = createContext<AuthContextValue>(defaultAuth)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({
@@ -38,6 +39,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   })
 
   useEffect(() => {
+    // If Supabase isn't configured, skip auth entirely
+    if (!hasSupabase || !supabase) {
+      setState({ user: null, session: null, loading: false, isAnonymous: true })
+      return
+    }
+
     // Check existing session
     supabase.auth.getSession().then((result: any) => {
       const session = result?.data?.session
@@ -63,6 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const signIn = useCallback(async (email: string): Promise<{ error?: string }> => {
+    if (!supabase) return { error: 'Supabase not configured' }
     const { error } = await supabase.auth.signInWithOtp({
       email,
       options: { shouldCreateUser: true },
@@ -71,6 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const signInWithGoogle = useCallback(async () => {
+    if (!supabase) return
     await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: `${window.location.origin}/auth/callback` },
@@ -78,11 +87,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const signOut = useCallback(async () => {
+    if (!supabase) return
     await supabase.auth.signOut()
     setState({ user: null, session: null, loading: false, isAnonymous: true })
   }, [])
 
   const refreshUser = useCallback(async () => {
+    if (!supabase) {
+      setState({ user: null, session: null, loading: false, isAnonymous: true })
+      return
+    }
     const { data: { session } } = await supabase.auth.getSession()
     setState({
       user: session?.user ?? null,
@@ -91,6 +105,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAnonymous: !session?.user,
     })
   }, [])
+
+  // If Supabase isn't configured, children get default no-auth context
+  if (!hasSupabase || !supabase) {
+    return <AuthContext.Provider value={defaultAuth}>{children}</AuthContext.Provider>
+  }
 
   return (
     <AuthContext.Provider value={{ ...state, signIn, signInWithGoogle, signOut, refreshUser }}>
@@ -101,10 +120,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export function useAuth(): AuthContextValue {
   return useContext(AuthContext)
-}
-
-export function useRequiredAuth(): AuthContextValue {
-  const auth = useAuth()
-  if (auth.loading) throw new Promise(() => {}) // suspense-style
-  return auth
 }

@@ -13,6 +13,9 @@ import type { DailyLesson, LessonItem, MemorisationGoal, LessonItemStatus } from
 import { getLesson, getRecentLessons, saveLesson, todayDateString } from './store'
 import { getGoal } from './goal'
 import { getAyahProgress, getStats } from '@/lib/store'
+import { getAllReviewItems } from '@/lib/review/store'
+import { isDue, daysOverdue } from '@/lib/review/sm2'
+import { runFullAnalysis } from '@/lib/analytics/service'
 
 // ---------- helpers ----------
 
@@ -160,6 +163,12 @@ export function generateDailyLesson(options: GenerateOptions = {}): DailyLesson 
     maxNew = 0 // no new until review accuracy improves
   }
 
+  // Analytics: check for high weakness count — reduce new content
+  const analytics = runFullAnalysis()
+  if (analytics.weakAyat.length >= 3 && maxNew > 1) {
+    maxNew = Math.max(1, maxNew - 1)
+  }
+
   // Build items
   const items: LessonItem[] = []
   const existingItemKeys = new Set<string>()
@@ -179,13 +188,30 @@ export function generateDailyLesson(options: GenerateOptions = {}): DailyLesson 
     }
   }
 
-  // --- Review (weak ayat first, then overdue) ---
-  const reviewCandidates = weakAyat.slice(0, 5)
-  for (const w of reviewCandidates) {
-    const key = `${w.surahId}:${w.ayahNumber}`
+  // --- Review (SM-2 due items first, then weak ayat) ---
+  const reviewItems = getAllReviewItems()
+  const dueReviewItems = reviewItems
+    .filter(item => isDue(item.review, today))
+    .sort((a, b) => daysOverdue(b.review, today) - daysOverdue(a.review, today))
+    .slice(0, 5)
+
+  for (const item of dueReviewItems) {
+    const key = `${item.surahId}:${item.ayahNumber}`
     if (!existingItemKeys.has(key)) {
-      items.push({ surahId: w.surahId, ayahNumber: w.ayahNumber, type: 'review', accuracy: null, attempts: 0, status: 'pending', completedAt: null })
+      items.push({ surahId: item.surahId, ayahNumber: item.ayahNumber, type: 'review', accuracy: null, attempts: 0, status: 'pending', completedAt: null })
       existingItemKeys.add(key)
+    }
+  }
+
+  // Fallback to weak ayat if not enough due items
+  if (dueReviewItems.length < 3) {
+    const weakFallback = weakAyat.slice(0, 5 - dueReviewItems.length)
+    for (const w of weakFallback) {
+      const key = `${w.surahId}:${w.ayahNumber}`
+      if (!existingItemKeys.has(key)) {
+        items.push({ surahId: w.surahId, ayahNumber: w.ayahNumber, type: 'review', accuracy: null, attempts: 0, status: 'pending', completedAt: null })
+        existingItemKeys.add(key)
+      }
     }
   }
 
@@ -221,6 +247,8 @@ export function generateDailyLesson(options: GenerateOptions = {}): DailyLesson 
       ? `You missed ${missedDays} study day(s). I have reduced today's new material and prioritised review.`
       : goal.revisionOnly
       ? 'Revision-only mode. No new memorisation today.'
+      : analytics.weakAyat.length > 0
+      ? `Today's lesson: ${reviewCount} review item(s), ${newCount} new item(s). ${analytics.weakAyat.length} weak ayat identified — prioritising review.`
       : `Today's lesson: ${reviewCount} review item(s), ${newCount} new item(s).`,
     generatedAt: new Date().toISOString(),
   }

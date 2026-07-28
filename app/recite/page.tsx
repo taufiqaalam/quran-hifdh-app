@@ -2,28 +2,61 @@
 
 import { Suspense, useEffect, useState, useRef, useCallback } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { getAyah, getAllSurahs, type SurahMeta, type Ayah } from '@/lib/quran-data'
+import { getAllSurahs, getSurah, QURAN_SOURCES, type SurahMeta, type Ayah } from '@/lib/quran-data'
 import { saveAyahProgress, addSession } from '@/lib/store'
+import { recordReview } from '@/lib/review/store'
+import { trackEvent } from '@/lib/analytics/events'
 import VirtualTeacher from '@/components/teacher/VirtualTeacher'
+import QuranAudioPlayer from '@/components/quran/QuranAudioPlayer'
+import {
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  FileCheck2,
+  Mic,
+  Play,
+  RotateCcw,
+  Square,
+} from 'lucide-react'
 import type { TeacherState } from '@/lib/teacher/types'
 import Link from 'next/link'
+import styles from './recite.module.css'
 
 interface Feedback {
   accuracy: number
   correctWords: string[]
   wrongWords: string[]
   skippedWords: string[]
+  mismatches?: {
+    type: 'omitted' | 'substituted' | 'inserted'
+    expected: string | null
+    heard: string | null
+    ayahNumber: number | null
+  }[]
+  mismatchCount?: number
+  affectedAyat?: number[]
   suggestions: string[]
   overallTip: string
 }
 
+type SelectionMode = 'single' | 'range' | 'surah'
+
 function ReciteContent() {
   const searchParams = useSearchParams()
+  const initialAyah = searchParams.get('ayah') || '1'
+  const initialEnd = searchParams.get('to') || initialAyah
   const [selectedSurah, setSelectedSurah] = useState(searchParams.get('surah') || '78')
-  const [selectedAyah, setSelectedAyah] = useState(searchParams.get('ayah') || '1')
-  const [ayahTo, setAyahTo] = useState(searchParams.get('ayah') || '1')
+  const [selectedAyah, setSelectedAyah] = useState(initialAyah)
+  const [ayahTo, setAyahTo] = useState(initialEnd)
+  const [selectionMode, setSelectionMode] = useState<SelectionMode>(
+    searchParams.get('mode') === 'surah'
+      ? 'surah'
+      : parseInt(initialEnd) > parseInt(initialAyah)
+        ? 'range'
+        : 'single',
+  )
   const [surahs, setSurahs] = useState<SurahMeta[]>([])
-  const [ayah, setAyah] = useState<Ayah | null>(null)
+  const [selectedAyat, setSelectedAyat] = useState<Ayah[]>([])
   const [recording, setRecording] = useState(false)
   const [transcribing, setTranscribing] = useState(false)
   const [verifying, setVerifying] = useState(false)
@@ -35,23 +68,122 @@ function ReciteContent() {
   const [audioLevel, setAudioLevel] = useState(0)
   const [highlightedWords, setHighlightedWords] = useState<{ word: string; correct: boolean }[]>([])
   const [sessionAyatCount, setSessionAyatCount] = useState(0)
-  const [sessionStart] = useState(Date.now())
+  const [sessionStart] = useState(() => Date.now())
+  const [sessionDuration, setSessionDuration] = useState(0)
   const [sessionComplete, setSessionComplete] = useState(false)
   const mediaRecorder = useRef<MediaRecorder | null>(null)
   const chunks = useRef<Blob[]>([])
   const audioContext = useRef<AudioContext | null>(null)
   const analyserNode = useRef<AnalyserNode | null>(null)
   const animationFrame = useRef<number>(0)
+  const feedbackRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
     getAllSurahs().then(setSurahs)
   }, [])
 
-  useEffect(() => {
-    getAyah(parseInt(selectedSurah), parseInt(selectedAyah)).then(setAyah)
-  }, [selectedSurah, selectedAyah])
-
   const ayahCount = (surahs.find(s => s.id === parseInt(selectedSurah))?.ayahCount) || 0
+  const selectedSurahMeta = surahs.find(s => s.id === parseInt(selectedSurah))
+  const rangeStart = selectionMode === 'surah' ? 1 : parseInt(selectedAyah)
+  const rangeEnd = selectionMode === 'single'
+    ? rangeStart
+    : selectionMode === 'surah'
+      ? ayahCount
+      : Math.max(rangeStart, parseInt(ayahTo))
+  const correctText = selectedAyat.map(item => item.textAr).join(' ')
+  const selectionLabel = selectionMode === 'surah'
+    ? `Whole Surah · ${ayahCount} ayat`
+    : rangeStart === rangeEnd
+      ? `Ayah ${rangeStart}`
+      : `Ayat ${rangeStart}–${rangeEnd}`
+  const processing = transcribing || verifying
+  const attemptLocked = recording || processing
+
+  useEffect(() => {
+    if (ayahCount === 0) return
+
+    getSurah(parseInt(selectedSurah)).then(surah => {
+      setSelectedAyat(
+        surah?.ayat.filter(item =>
+          item.ayahNumber >= rangeStart && item.ayahNumber <= rangeEnd,
+        ) ?? [],
+      )
+    })
+  }, [ayahCount, rangeEnd, rangeStart, selectedSurah])
+
+  useEffect(() => {
+    if (!feedback) return
+    const frame = requestAnimationFrame(() => {
+      feedbackRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [feedback])
+
+  useEffect(() => {
+    const base = {
+      actionLabel: 'Go to the microphone',
+      actionHref: '/recite#recording-studio-heading',
+      collapsedHint: 'I’ll guide your recitation',
+    }
+
+    const detail = recording
+      ? {
+          ...base,
+          label: 'I am listening',
+          message: 'Take your time and recite naturally. When you are finished, tap the microphone once more and I will help with the result.',
+          collapsedHint: 'I’m listening—take your time',
+        }
+      : processing
+        ? {
+            ...base,
+            label: 'I am checking',
+            message: transcribing
+              ? 'I am listening back and preparing the Arabic transcript now.'
+              : 'The transcript is ready. I am comparing the words and preparing one clear next step for you.',
+            collapsedHint: 'I’m preparing your result',
+            open: true,
+          }
+        : feedback
+          ? {
+              label: getResultTitle(feedback.accuracy),
+              message: getNoorReaction(feedback),
+              actionLabel: 'See your result',
+              actionHref: '/recite#accuracy-result-heading',
+              collapsedHint: `${feedback.accuracy}% · ${getResultTitle(feedback.accuracy)}`,
+              open: true,
+            }
+          : {
+              ...base,
+              label: 'Ready when you are',
+              message: 'Read the selected passage once, listen if helpful, then use the microphone. Your result will appear automatically when you stop.',
+            }
+
+    window.dispatchEvent(new CustomEvent('quran-noor-guidance', { detail }))
+  }, [feedback, processing, recording, transcribing])
+
+  function clearAttempt() {
+    setFeedback(null)
+    setRecitedText('')
+    setAudioBlob(null)
+    setAudioUrl(null)
+    setHighlightedWords([])
+    setError('')
+  }
+
+  function completeSelection(reviewedCount: number) {
+    const nextCount = sessionAyatCount + reviewedCount
+    const duration = Math.max(1, Math.round((Date.now() - sessionStart) / 60000))
+    setSessionAyatCount(nextCount)
+    setSessionDuration(duration)
+    setSessionComplete(true)
+    addSession({
+      date: new Date().toISOString(),
+      durationMinutes: duration,
+      ayatReviewed: nextCount,
+      avgAccuracy: feedback?.accuracy || 0,
+    })
+    clearAttempt()
+  }
 
   // Derive teacher state
   const teacherState: TeacherState = sessionComplete
@@ -69,7 +201,7 @@ function ReciteContent() {
     : 'ready_to_begin'
 
   // Audio level meter
-  const updateLevel = useCallback(() => {
+  const updateLevel = useCallback(function tick() {
     if (!analyserNode.current) return
     const data = new Uint8Array(analyserNode.current.frequencyBinCount)
     analyserNode.current.getByteTimeDomainData(data)
@@ -80,12 +212,13 @@ function ReciteContent() {
     }
     const rms = Math.sqrt(sum / data.length)
     setAudioLevel(Math.min(rms * 3, 1))
-    animationFrame.current = requestAnimationFrame(updateLevel)
+    animationFrame.current = requestAnimationFrame(tick)
   }, [])
 
   async function startRecording() {
     setError('')
     setFeedback(null)
+    trackEvent('recording_started', { route: '/recite' })
     setRecitedText('')
     setAudioBlob(null)
     setAudioUrl(null)
@@ -116,11 +249,13 @@ function ReciteContent() {
         audioContext.current?.close()
         cancelAnimationFrame(animationFrame.current)
         setAudioLevel(0)
+        trackEvent('recording_completed', { route: '/recite' })
+        void processRecording(blob)
       }
 
       recorder.start()
       setRecording(true)
-    } catch (e) {
+    } catch {
       setError('Microphone access denied. Allow microphone permission and try again.')
     }
   }
@@ -130,310 +265,606 @@ function ReciteContent() {
     setRecording(false)
   }
 
-  async function handleTranscribe() {
-    if (!audioBlob) return
+  async function processRecording(blob: Blob) {
     setTranscribing(true)
+    setVerifying(false)
     setError('')
 
     try {
       const formData = new FormData()
-      formData.append('audio', audioBlob, 'recording.webm')
+      formData.append('audio', blob, 'recording.webm')
       const res = await fetch('/api/transcribe', { method: 'POST', body: formData })
       const data = await res.json()
 
-      if (data.success) {
-        setRecitedText(data.text)
-      } else {
+      if (!data.success || !data.text) {
         setError(data.error || 'Transcription failed.')
+        trackEvent('transcription_failed', { route: '/recite', errorCode: data.error })
+        return
       }
-    } catch (e) {
+
+      const transcript = data.text as string
+      setRecitedText(transcript)
+      trackEvent('transcription_succeeded', { route: '/recite' })
+
+      setTranscribing(false)
+      setVerifying(true)
+      await verifyTranscript(transcript)
+    } catch {
       setError('Could not reach the transcription service.')
+    } finally {
+      setTranscribing(false)
+      setVerifying(false)
     }
-    setTranscribing(false)
   }
 
-  async function handleVerify() {
-    if (!recitedText || !ayah) return
-    setVerifying(true)
-    setError('')
-
+  async function verifyTranscript(transcript: string) {
+    if (!transcript || selectedAyat.length === 0) {
+      setError('The selected Qur’an passage could not be prepared for comparison.')
+      return
+    }
     try {
       const res = await fetch('/api/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          recitedText,
-          correctText: ayah.textAr,
-          ayahRef: `${surahs.find(s => s.id === parseInt(selectedSurah))?.nameAr || ''} (${selectedSurah}:${selectedAyah})`,
+          recitedText: transcript,
+          correctText,
+          ayahRef: `${selectedSurahMeta?.nameAr || ''} (${selectedSurah}:${rangeStart}-${rangeEnd})`,
+          passages: selectedAyat.map(item => ({
+            ayahNumber: item.ayahNumber,
+            text: item.textAr,
+          })),
         }),
       })
       const data = await res.json()
 
       if (data.success) {
         setFeedback(data)
-        setHighlightedWords(buildHighlight(recitedText, ayah.textAr, data))
+        setHighlightedWords(buildHighlight(correctText, data))
+        trackEvent('accuracy_checked', { route: '/recite', accuracyBucket: data.accuracy >= 80 ? '90-100' : data.accuracy >= 50 ? '50-79' : '0-49' })
         
-        saveAyahProgress({
-          surahId: parseInt(selectedSurah),
-          ayahNumber: parseInt(selectedAyah),
-          status: data.accuracy >= 80 ? 'memorised' : data.accuracy >= 50 ? 'reviewing' : 'learning',
-          accuracy: data.accuracy,
+        selectedAyat.forEach(item => {
+          saveAyahProgress({
+            surahId: parseInt(selectedSurah),
+            ayahNumber: item.ayahNumber,
+            status: data.accuracy >= 80 ? 'memorised' : data.accuracy >= 50 ? 'reviewing' : 'learning',
+            accuracy: data.accuracy,
+          })
+
+          recordReview(
+            parseInt(selectedSurah),
+            item.ayahNumber,
+            data.accuracy || 0,
+            1,
+            false,
+          )
         })
       } else {
         setError(data.error || 'Verification failed.')
       }
-    } catch (e) {
+    } catch {
       setError('Could not reach the verification service.')
     }
-    setVerifying(false)
   }
 
   return (
-    <div>
-      <Link href={`/surah/${selectedSurah}`} style={{ color: '#059669', textDecoration: 'none', fontSize: 14, display: 'block', marginBottom: 16 }}>
+    <div className={styles.recitePage}>
+      <Link href={`/surah/${selectedSurah}`} className={styles.backLink}>
         ← Back to Surah
       </Link>
 
-      <h1 style={{ fontSize: 24, fontWeight: 800, marginBottom: 20 }}>🎤 Recite & Verify</h1>
+      <header className={styles.pageHeading}>
+        <p>Guided recitation</p>
+        <h1>Recite and check your recall</h1>
+        <span>Select one āyah, a range, or the complete sūrah.</span>
+      </header>
 
       <VirtualTeacher
+        variant="studio"
+        className={styles.noorGuide}
         state={teacherState}
         noAnimation={recording}
         contextOverride={{
           streak: 0,
           lastSurahId: parseInt(selectedSurah),
-          lastAyahNumber: parseInt(selectedAyah),
+          lastAyahNumber: rangeStart,
           lastAccuracy: feedback?.accuracy ?? null,
           ayatCompletedToday: sessionAyatCount,
           weakAyahCount: 0,
         }}
       />
 
-      {/* Selectors */}
-      <div style={{ display: 'flex', gap: 12, marginBottom: 20, flexWrap: 'wrap' }}>
-        <select value={selectedSurah} onChange={e => { setSelectedSurah(e.target.value); setFeedback(null); setRecitedText(''); setHighlightedWords([]) }}
-          style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #e5e7eb', fontSize: 14, background: 'white' }}>
-          {surahs.map(s => (
-            <option key={s.id} value={s.id}>{s.id}. {s.nameEn}</option>
-          ))}
-        </select>
-        <select value={selectedAyah} onChange={e => { setSelectedAyah(e.target.value); setFeedback(null); setRecitedText(''); setHighlightedWords([]) }}
-          style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #e5e7eb', fontSize: 14, background: 'white' }}>
-          {Array.from({ length: ayahCount || 1 }, (_, i) => (
-            <option key={i + 1} value={i + 1}>Ayah {i + 1}</option>
-          ))}
-        </select>
-      </div>
-
-      {/* Correct Ayah Display */}
-      {ayah && (
-        <div style={{ background: 'white', borderRadius: 12, padding: 24, border: '1px solid #e5e7eb', marginBottom: 20, textAlign: 'center' }}>
-          <div className="quran-text" style={{ fontSize: 28, marginBottom: 8, direction: 'rtl' }}>
-            {highlightedWords.length > 0 ? renderHighlightedText(ayah.textAr, highlightedWords) : ayah.textAr}
+      <section className={styles.selectionCard} aria-labelledby="selection-heading">
+        <div className={styles.selectionHeading}>
+          <div>
+            <span>Step 1</span>
+            <h2 id="selection-heading">Choose what you will recite</h2>
           </div>
-          <div style={{ fontSize: 14, color: '#6b7280' }}>{ayah.textEn}</div>
+          <strong>{selectionLabel}</strong>
         </div>
-      )}
 
-      {/* Audio Waveform */}
-      {recording && (
-        <div style={{ textAlign: 'center', marginBottom: 12 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 3, height: 40 }}>
-            {Array.from({ length: 40 }).map((_, i) => (
-              <div key={i} style={{
-                width: 4,
-                height: Math.max(4, audioLevel * 40 * (0.5 + Math.sin(i * 0.5 + Date.now() * 0.005) * 0.5)),
-                background: audioLevel > 0.3 ? '#22c55e' : audioLevel > 0.1 ? '#eab308' : '#ef4444',
-                borderRadius: 2,
-                transition: 'height 0.05s',
-              }} />
+        <div className={styles.modePicker} role="group" aria-label="Recitation selection mode">
+          {([
+            ['single', 'Single āyah'],
+            ['range', 'Ayah range'],
+            ['surah', 'Whole sūrah'],
+          ] as const).map(([mode, label]) => (
+            <button
+              key={mode}
+              type="button"
+              className={selectionMode === mode ? styles.activeMode : ''}
+              disabled={attemptLocked}
+              onClick={() => {
+                setSelectionMode(mode)
+                if (mode === 'single') setAyahTo(selectedAyah)
+                clearAttempt()
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <div className={styles.selectGrid}>
+          <label>
+            <span>Sūrah</span>
+            <select
+              value={selectedSurah}
+              disabled={attemptLocked}
+              onChange={event => {
+                setSelectedSurah(event.target.value)
+                setSelectedAyah('1')
+                setAyahTo('1')
+                clearAttempt()
+              }}
+            >
+              {surahs.map(surah => (
+                <option key={surah.id} value={surah.id}>
+                  {surah.id}. {surah.nameEn} — {surah.nameTrans}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {selectionMode !== 'surah' && (
+            <label>
+              <span>{selectionMode === 'range' ? 'From āyah' : 'Āyah'}</span>
+              <select
+                value={selectedAyah}
+                disabled={attemptLocked}
+                onChange={event => {
+                  const nextStart = parseInt(event.target.value)
+                  setSelectedAyah(event.target.value)
+                  if (selectionMode === 'single' || parseInt(ayahTo) < nextStart) {
+                    setAyahTo(event.target.value)
+                  }
+                  clearAttempt()
+                }}
+              >
+                {Array.from({ length: ayahCount || 1 }, (_, index) => (
+                  <option key={index + 1} value={index + 1}>Ayah {index + 1}</option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          {selectionMode === 'range' && (
+            <label>
+              <span>To āyah</span>
+              <select
+                value={ayahTo}
+                disabled={attemptLocked}
+                onChange={event => {
+                  setAyahTo(event.target.value)
+                  clearAttempt()
+                }}
+              >
+                {Array.from(
+                  { length: Math.max(1, ayahCount - rangeStart + 1) },
+                  (_, index) => rangeStart + index,
+                ).map(number => (
+                  <option key={number} value={number}>Ayah {number}</option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+      </section>
+
+      {/* Selected Quran text */}
+      {selectedAyat.length > 0 && (
+        <section className={styles.quranPanel} aria-label={`Selected Quran text: ${selectionLabel}`}>
+          <div className={styles.quranPanelHeader}>
+            <div>
+              <span>{selectedSurahMeta?.nameEn}</span>
+              <strong>{selectionLabel}</strong>
+            </div>
+            <div className={styles.quranPanelActions}>
+              <a href="#recording-studio-heading">Record this passage <span aria-hidden="true">↓</span></a>
+              <span className={`${styles.surahTitleArabic} quran-text`} lang="ar" dir="rtl">
+                {selectedSurahMeta?.nameAr}
+              </span>
+            </div>
+          </div>
+
+          <div className={styles.ayahList}>
+            {selectedAyat.map(item => (
+              <article key={item.ayahNumber} className={styles.ayahBlock}>
+                <span className={styles.ayahNumber}>{item.ayahNumber}</span>
+                <div
+                  className={`${styles.arabicText} quran-text`}
+                  lang="ar"
+                  dir="rtl"
+                >
+                  {highlightedWords.length > 0
+                    ? renderHighlightedText(item.textIndopak, highlightedWords)
+                    : item.textIndopak}
+                </div>
+                <p className={styles.transliteration}>{item.textTransliteration}</p>
+                <p className={styles.translation}>{item.textEn}</p>
+              </article>
             ))}
           </div>
-          <p style={{ fontSize: 12, color: '#ef4444', marginTop: 4 }}>🔴 Recording — speak clearly</p>
-        </div>
+
+          <p className={styles.readingAid}>
+            Transliteration is a reading aid, not a substitute for learning pronunciation
+            with a qualified teacher. Arabic: {QURAN_SOURCES.arabicEdition} · English meaning:
+            {' '}{QURAN_SOURCES.translationName}.
+          </p>
+        </section>
       )}
 
-      {/* Recorder */}
-      <div style={{ textAlign: 'center', marginBottom: 16 }}>
-        <button onClick={recording ? stopRecording : startRecording} style={{
-          width: 80, height: 80, borderRadius: '50%', border: '3px solid',
-          borderColor: recording ? '#ef4444' : '#059669',
-          background: recording ? '#fef2f2' : '#d1fae5',
-          fontSize: 32, cursor: 'pointer', transition: 'all 0.2s'
-        }}>
-          {recording ? '⏹' : '🎤'}
-        </button>
-        <p style={{ fontSize: 13, color: '#6b7280', marginTop: 8 }}>
-          {recording ? 'Tap to stop' : 'Tap to start recording'}
-        </p>
-      </div>
-
-      {/* Playback */}
-      {audioUrl && !recitedText && (
-        <div style={{ textAlign: 'center', marginBottom: 16 }}>
-          <audio src={audioUrl} controls style={{ width: '100%', maxWidth: 400, height: 40 }} />
-        </div>
+      {selectedAyat.length > 0 && (
+        <details className={styles.referenceAudio}>
+          <summary>
+            <span>
+              <strong>Listen before reciting</strong>
+              <small>Optional · choose a reciter and follow the selected passage</small>
+            </span>
+            <i aria-hidden="true">+</i>
+          </summary>
+          <div className={styles.referenceAudioContent}>
+            <QuranAudioPlayer
+              title={`${selectedSurahMeta?.nameEn ?? 'Selected sūrah'} · ${selectionLabel}`}
+              verses={selectedAyat.map(item => ({
+                surahId: item.surahId,
+                ayahNumber: item.ayahNumber,
+              }))}
+            />
+          </div>
+        </details>
       )}
 
-      {/* Transcribe Button */}
-      {audioBlob && !recitedText && (
-        <div style={{ textAlign: 'center', marginBottom: 16 }}>
-          <button onClick={handleTranscribe} disabled={transcribing} style={{
-            background: '#059669', color: 'white', padding: '12px 32px',
-            borderRadius: 8, border: 'none', fontSize: 16, fontWeight: 600, cursor: 'pointer', opacity: transcribing ? 0.6 : 1
-          }}>
-            {transcribing ? '⏳ Transcribing...' : '📝 Transcribe Recitation'}
+      <section className={styles.recordingStudio} aria-labelledby="recording-studio-heading">
+        <div className={styles.studioHeader}>
+          <div>
+            <span>Step 2</span>
+            <h2 id="recording-studio-heading">Recitation studio</h2>
+          </div>
+          <p>
+            {recording
+              ? 'Microphone is listening'
+              : processing
+                ? 'Noor is preparing your result'
+                : 'Feedback begins automatically when you stop'}
+          </p>
+        </div>
+
+        <div className={styles.recordingCore}>
+          <button
+            type="button"
+            className={`${styles.recordButton} ${recording ? styles.recording : ''}`}
+            onClick={recording ? stopRecording : startRecording}
+            disabled={processing}
+            aria-label={recording ? 'Stop recording' : 'Start recording'}
+          >
+            <span className={styles.recordButtonRing} aria-hidden="true" />
+            {recording ? (
+              <Square aria-hidden="true" />
+            ) : (
+              <Mic aria-hidden="true" />
+            )}
           </button>
+          <div>
+            <strong>
+              {recording
+                ? 'Recording your recitation'
+                : processing
+                  ? 'Noor is checking your recitation'
+                  : feedback
+                    ? 'Your result is ready below'
+                    : audioBlob
+                      ? 'Your recording has been processed'
+                      : 'Tap once and begin reciting'}
+            </strong>
+            <p>
+              {recording
+                ? 'Tap again when you finish. Your result will start automatically.'
+                : processing
+                  ? 'The transcript and feedback will appear in a moment.'
+                  : feedback
+                    ? 'Review the words to practise, then retry or continue.'
+                    : audioBlob
+                      ? 'Listen back or retry the automatic check.'
+                      : 'Choose a quiet place and keep your device nearby.'}
+            </p>
+          </div>
         </div>
-      )}
 
-      {/* Recited Text */}
-      {recitedText && (
-        <div style={{ background: '#f0fdf4', borderRadius: 12, padding: 20, border: '1px solid #bbf7d0', marginBottom: 16 }}>
-          <div style={{ fontSize: 12, color: '#16a34a', marginBottom: 4, fontWeight: 600 }}>✅ You recited:</div>
-          <div className="quran-text" style={{ fontSize: 22, direction: 'rtl', textAlign: 'right' }}>{recitedText}</div>
+        <div className={`${styles.waveform} ${recording ? styles.liveWaveform : ''}`} aria-hidden="true">
+          {Array.from({ length: 34 }).map((_, index) => {
+            const idleHeight = 5 + Math.abs(Math.sin(index * 0.67)) * 10
+            const liveHeight = Math.max(
+              7,
+              audioLevel * 42 * (0.58 + Math.abs(Math.sin(index * 0.71)) * 0.5),
+            )
+            return (
+              <i
+                key={index}
+                style={{ height: `${recording ? liveHeight : idleHeight}px` }}
+              />
+            )
+          })}
         </div>
-      )}
 
-      {/* Verify Button */}
-      {recitedText && !feedback && (
-        <div style={{ textAlign: 'center', marginBottom: 16 }}>
-          <button onClick={handleVerify} disabled={verifying} style={{
-            background: '#1e3a5f', color: 'white', padding: '12px 32px',
-            borderRadius: 8, border: 'none', fontSize: 16, fontWeight: 600, cursor: 'pointer', opacity: verifying ? 0.6 : 1
-          }}>
-            {verifying ? '⏳ Analysing...' : '🤖 Check Accuracy'}
-          </button>
-        </div>
-      )}
+        {audioUrl && (
+          <div className={styles.playbackCard}>
+            <div>
+              <span className={styles.playbackIcon} aria-hidden="true">
+                <Play />
+              </span>
+              <div>
+                <strong>Listen back</strong>
+                <span>Check the sound before continuing</span>
+              </div>
+            </div>
+            <audio src={audioUrl} controls />
+          </div>
+        )}
 
-      {/* Error */}
-      {error && (
-        <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8, padding: 12, color: '#dc2626', fontSize: 13, marginBottom: 16 }}>
-          ❌ {error}
-        </div>
-      )}
+        {processing && (
+          <div className={styles.automaticCheck} role="status" aria-live="polite">
+            <span className={styles.loadingDot} aria-hidden="true" />
+            <div>
+              <strong>{transcribing ? 'Listening closely…' : 'Comparing your words…'}</strong>
+              <span>
+                {transcribing
+                  ? 'Creating the Arabic transcript automatically.'
+                  : 'Preparing your accuracy and personalised feedback.'}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {recitedText && (
+          <details className={styles.transcriptCard}>
+            <summary>
+              <span>What the app heard</span>
+              <strong>View Arabic transcript</strong>
+            </summary>
+            <p className="quran-text" lang="ar" dir="rtl">{recitedText}</p>
+          </details>
+        )}
+
+        {error && (
+          <div className={styles.studioError} role="alert">
+            <strong>We could not continue</strong>
+            <span>{error}</span>
+            {audioBlob && !processing && (
+              <button type="button" onClick={() => void processRecording(audioBlob)}>
+                Try automatic check again
+              </button>
+            )}
+          </div>
+        )}
+      </section>
 
       {/* Feedback */}
       {feedback && (
-        <div style={{ background: 'white', borderRadius: 12, padding: 24, border: '1px solid #e5e7eb', marginBottom: 20 }}>
-          <h3 style={{ fontSize: 18, fontWeight: 700, marginBottom: 12 }}>📊 Accuracy: {feedback.accuracy}%</h3>
-
-          <div style={{ height: 14, background: '#e5e7eb', borderRadius: 7, overflow: 'hidden', marginBottom: 16 }}>
-            <div style={{
-              height: '100%', width: `${feedback.accuracy}%`, borderRadius: 7, transition: 'width 0.5s',
-              background: feedback.accuracy >= 80 ? '#22c55e' : feedback.accuracy >= 50 ? '#eab308' : '#ef4444'
-            }} />
+        <section
+          ref={feedbackRef}
+          className={styles.feedbackCard}
+          aria-labelledby="accuracy-result-heading"
+        >
+          <div className={styles.resultSummary}>
+            <div
+              className={styles.scoreRing}
+              style={{
+                background: `conic-gradient(${getResultColour(feedback.accuracy)} ${feedback.accuracy}%, var(--hover) 0)`,
+              }}
+              role="img"
+              aria-label={`${feedback.accuracy}% textual accuracy`}
+            >
+              <strong>{feedback.accuracy}<small>%</small></strong>
+            </div>
+            <div>
+              <span>Textual result</span>
+              <h3 id="accuracy-result-heading">{getResultTitle(feedback.accuracy)}</h3>
+              <p>{getNoorReaction(feedback)}</p>
+            </div>
           </div>
 
-          {feedback.overallTip && (
-            <div style={{ background: '#d1fae5', borderRadius: 8, padding: 12, marginBottom: 16 }}>
-              <strong>💡 Tip:</strong> {feedback.overallTip}
+          {(feedback.mismatchCount ?? feedback.wrongWords.length) > 0 ? (
+            <div className={styles.reviewFocus}>
+              <div>
+                <span>Review focus</span>
+                <strong>{getAyahFocus(feedback, rangeStart)}</strong>
+              </div>
+              <div className={styles.focusWords}>
+                {(feedback.mismatches ?? [])
+                  .filter(mismatch => mismatch.expected || mismatch.heard)
+                  .slice(0, 5)
+                  .map((mismatch, index) => (
+                    <span key={`${mismatch.type}-${index}`} className="quran-text" lang="ar" dir="rtl">
+                      {mismatch.expected ?? mismatch.heard}
+                    </span>
+                  ))}
+              </div>
+              <p>{getFocusGuidance(feedback)}</p>
+            </div>
+          ) : (
+            <div className={styles.allMatched}>
+              <span aria-hidden="true">✓</span>
+              All compared words matched.
             </div>
           )}
 
-          {feedback.suggestions.length > 0 && (
-            <div style={{ marginBottom: 12 }}>
-              <strong style={{ fontSize: 14 }}>Suggestions:</strong>
-              <ul style={{ fontSize: 13, color: '#6b7280', marginTop: 4, paddingLeft: 20 }}>
-                {feedback.suggestions.map((s, i) => <li key={i}>{s}</li>)}
-              </ul>
-            </div>
-          )}
-
-          {feedback.wrongWords.length > 0 && (
-            <div style={{ marginBottom: 12, background: '#fef2f2', borderRadius: 8, padding: 12 }}>
-              <strong style={{ fontSize: 14, color: '#ef4444' }}>❌ Words to fix ({feedback.wrongWords.length}):</strong>
-              <div style={{ fontSize: 13, marginTop: 4 }}>{feedback.wrongWords.map((w, i) => (
-                <span key={i} style={{ display: 'inline-block', background: '#fecaca', color: '#dc2626', padding: '2px 8px', borderRadius: 4, margin: 2 }}>{w}</span>
-              ))}</div>
-            </div>
-          )}
-
-          {feedback.correctWords.length > 0 && (
-            <div style={{ marginBottom: 12, background: '#f0fdf4', borderRadius: 8, padding: 12 }}>
-              <strong style={{ fontSize: 14, color: '#16a34a' }}>✅ Correct words ({feedback.correctWords.length}):</strong>
-              <div style={{ fontSize: 13, marginTop: 4 }}>{feedback.correctWords.map((w, i) => (
-                <span key={i} style={{ display: 'inline-block', background: '#bbf7d0', color: '#16a34a', padding: '2px 8px', borderRadius: 4, margin: 2 }}>{w}</span>
-              ))}</div>
-            </div>
-          )}
-
-          <div style={{ display: 'flex', gap: 8, marginTop: 16, flexWrap: 'wrap' }}>
-            <button onClick={() => { setFeedback(null); setRecitedText(''); setAudioBlob(null); setAudioUrl(null); setHighlightedWords([]) }} style={{
-              background: '#059669', color: 'white', padding: '8px 20px',
-              borderRadius: 6, border: 'none', fontSize: 13, fontWeight: 600, cursor: 'pointer'
-            }}>
-              🔄 Try Again
+          <div className={styles.feedbackActions}>
+            <button className={styles.secondaryResultAction} onClick={clearAttempt}>
+              <RotateCcw size={15} aria-hidden="true" />
+              Try again
             </button>
             <button onClick={() => {
-              setAyahTo(selectedAyah)
-              const next = parseInt(selectedAyah) + 1
-              const count = sessionAyatCount + 1
-              setSessionAyatCount(count)
-              if (next > parseInt(ayahTo)) {
-                // Session complete
-                setSessionComplete(true)
-                const duration = Math.round((Date.now() - sessionStart) / 60000)
-                addSession({
-                  date: new Date().toISOString(),
-                  durationMinutes: duration,
-                  ayatReviewed: count,
-                  avgAccuracy: feedback?.accuracy || 0,
-                })
+              if (selectionMode === 'single' && rangeStart < ayahCount) {
+                const next = rangeStart + 1
+                setSessionAyatCount(count => count + 1)
+                setSelectedAyah(String(next))
+                setAyahTo(String(next))
+                clearAttempt()
               } else {
-                setSelectedAyah(next.toString())
+                completeSelection(selectedAyat.length)
               }
-              setFeedback(null); setRecitedText(''); setAudioBlob(null); setAudioUrl(null); setHighlightedWords([])
-            }} style={{
-              background: '#1e3a5f', color: 'white', padding: '8px 20px',
-              borderRadius: 6, border: 'none', fontSize: 13, fontWeight: 600, cursor: 'pointer'
-            }}>
-              ➡️ Next Ayah
+            }} className={styles.primaryResultAction}>
+              <ArrowRight size={15} aria-hidden="true" />
+              {selectionMode === 'single' && rangeStart < ayahCount
+                ? 'Continue to next āyah'
+                : `✓ Complete ${selectionMode === 'surah' ? 'Surah' : 'Selection'}`}
             </button>
           </div>
-        </div>
+
+          <p className={styles.resultScope}>
+            Text comparison only—not a tajwīd or pronunciation assessment.
+          </p>
+        </section>
       )}
 
       {/* Session Complete */}
       {sessionComplete && (
-        <div style={{ background: 'var(--primary)', borderRadius: 12, padding: 20, color: 'white', textAlign: 'center', marginBottom: 16 }}>
-          <h3 style={{ fontSize: 18, fontWeight: 700, marginBottom: 8 }}>🎉 Session Complete!</h3>
-          <p style={{ opacity: 0.9, fontSize: 14 }}>
-            Reviewed {sessionAyatCount} ayat in {Math.max(1, Math.round((Date.now() - sessionStart) / 60000))} min
+        <section className={styles.sessionComplete}>
+          <span className={styles.completeMark} aria-hidden="true">✓</span>
+          <span>Alhamdulillāh</span>
+          <h3>Session complete</h3>
+          <p>
+            Reviewed {sessionAyatCount} ayat in {sessionDuration} min
           </p>
-          <button onClick={() => { setSessionComplete(false); setSessionAyatCount(0) }} style={{
-            background: 'rgba(255,255,255,0.2)', color: 'white', border: 'none',
-            padding: '8px 20px', borderRadius: 6, marginTop: 10, cursor: 'pointer', fontSize: 13, fontWeight: 600
-          }}>
-            🔄 Start New Session
+          <button onClick={() => { setSessionComplete(false); setSessionAyatCount(0) }}>
+            Begin another session
           </button>
-        </div>
+        </section>
       )}
 
-      {/* Instructions */}
-      {!recitedText && !audioBlob && !recording && (
-        <div style={{ background: '#f3f4f6', borderRadius: 12, padding: 20, fontSize: 13, color: '#6b7280', lineHeight: 1.6 }}>
-          <strong>How it works:</strong><br />
-          1. Select a surah and ayah above<br />
-          2. Tap 🎤 and recite — watch the waveform<br />
-          3. Preview your recording with ▶️ playback<br />
-          4. Tap "Transcribe" → "Check Accuracy"<br />
-          5. See which words you got ✅ right / ❌ wrong
+      <footer className={styles.howToFooter} aria-labelledby="how-to-use-heading">
+        <div className={styles.guideIntro}>
+          <div>
+            <span>Simple, guided practice</span>
+            <h2 id="how-to-use-heading">How to use this app</h2>
+          </div>
+          <p>
+            Follow one calm flow from choosing your passage to saving the result.
+            Noor will guide you at every stage.
+          </p>
         </div>
-      )}
+
+        <ol className={`${styles.guideSteps} ${styles.automaticGuideSteps}`}>
+          <li>
+            <span className={styles.guideNumber}>01</span>
+            <div className={styles.guideIcon} aria-hidden="true">
+              <BookOpen />
+            </div>
+            <strong>Choose a passage</strong>
+            <p>Select one āyah, a custom range, or the whole sūrah.</p>
+          </li>
+          <li>
+            <span className={styles.guideNumber}>02</span>
+            <div className={styles.guideIcon} aria-hidden="true">
+              <Mic />
+            </div>
+            <strong>Record your recitation</strong>
+            <p>Allow microphone access, tap record, and recite clearly.</p>
+          </li>
+          <li>
+            <span className={styles.guideNumber}>03</span>
+            <div className={styles.guideIcon} aria-hidden="true">
+              <FileCheck2 />
+            </div>
+            <strong>Automatic checking</strong>
+            <p>Stop recording and the transcript, accuracy and feedback are created for you.</p>
+          </li>
+          <li>
+            <span className={styles.guideNumber}>04</span>
+            <div className={styles.guideIcon} aria-hidden="true">
+              <CheckCircle2 />
+            </div>
+            <strong>Check and improve</strong>
+            <p>Review missed words, try again, or continue to the next āyah.</p>
+          </li>
+        </ol>
+
+        <div className={styles.guidanceNote}>
+          <span aria-hidden="true">i</span>
+          <p>
+            For the clearest result, practise in a quiet room. The accuracy result compares
+            transcribed words; it does not assess tajweed or replace a qualified Qur’an teacher.
+          </p>
+        </div>
+      </footer>
     </div>
   )
 }
 
+function getResultTitle(accuracy: number): string {
+  if (accuracy >= 90) return 'Excellent recall'
+  if (accuracy >= 80) return 'Strong recitation'
+  if (accuracy >= 60) return 'Good effort—repeat once'
+  return 'Let us practise this again'
+}
+
+function getNoorReaction(feedback: Feedback): string {
+  if (feedback.accuracy >= 90) {
+    return 'Mā shā’ Allāh—your words matched closely. Repeat once more to strengthen your recall.'
+  }
+
+  if (feedback.accuracy >= 80) {
+    return 'You are doing well. Repeat the highlighted section once more.'
+  }
+
+  if (feedback.accuracy >= 60) {
+    return 'You are close. Review the highlighted section, then try again.'
+  }
+
+  return 'Take it slowly. Listen to the first weak section, then try that part again.'
+}
+
+function getAyahFocus(feedback: Feedback, fallbackAyah: number): string {
+  const affected = feedback.affectedAyat ?? []
+  if (affected.length === 1) return `Āyah ${affected[0]}`
+  if (affected.length > 1) return `Begin again from āyah ${affected[0]}`
+  return `Āyah ${fallbackAyah}`
+}
+
+function getFocusGuidance(feedback: Feedback): string {
+  const total = feedback.mismatchCount ?? feedback.wrongWords.length
+  if (total > 5) {
+    return 'Start with this section. Noor will guide you through the rest one part at a time.'
+  }
+  if (total === 1) {
+    return 'Repeat this word slowly, then recite the āyah again.'
+  }
+  return 'Repeat these words slowly, then recite the āyah again.'
+}
+
+function getResultColour(accuracy: number): string {
+  if (accuracy >= 80) return '#c99a35'
+  if (accuracy >= 50) return '#c99d3f'
+  return '#ba554f'
+}
+
 // Build word-by-word highlights from the feedback
-function buildHighlight(recited: string, correct: string, feedback: Feedback): { word: string; correct: boolean }[] {
+function buildHighlight(correct: string, feedback: Feedback): { word: string; correct: boolean }[] {
   const correctWords = feedback.correctWords || []
-  const wrongWords = feedback.wrongWords || []
-  const correctText = correct
   
   // Split into words (handle Arabic properly)
-  const words = correctText.split(/\s+/).filter(Boolean)
+  const words = correct.split(/\s+/).filter(Boolean)
   
   return words.map(w => ({
     word: w,
@@ -449,11 +880,11 @@ function renderHighlightedText(text: string, highlights: { word: string; correct
     <div style={{ direction: 'rtl' }}>
       {parts.map((word, i) => {
         const hl = highlights.find(h => h.word === word)
-        const color = hl ? (hl.correct ? '#16a34a' : '#dc2626') : '#1a1a2e'
+        const color = hl ? (hl.correct ? '#a97c25' : '#dc2626') : 'var(--foreground)'
         return (
           <span key={i} style={{
             color,
-            background: hl ? (hl.correct ? '#f0fdf4' : '#fef2f2') : 'transparent',
+            background: hl ? (hl.correct ? '#fff8e8' : '#fef2f2') : 'transparent',
             padding: hl ? '2px 4px' : '0',
             borderRadius: 4,
             margin: '0 2px',

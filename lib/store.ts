@@ -24,6 +24,11 @@ export interface Session {
 const PROGRESS_KEY = 'quran-progress'
 const SESSIONS_KEY = 'quran-sessions'
 
+function notifyProgressUpdate(): void {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new Event('quran-progress-updated'))
+}
+
 function getProgress(): AyahProgress[] {
   if (typeof window === 'undefined') return []
   try {
@@ -34,6 +39,7 @@ function getProgress(): AyahProgress[] {
 function saveProgress(data: AyahProgress[]): void {
   if (typeof window === 'undefined') return
   localStorage.setItem(PROGRESS_KEY, JSON.stringify(data))
+  notifyProgressUpdate()
 }
 
 export function saveAyahProgress(p: AyahProgress): AyahProgress[] {
@@ -96,6 +102,7 @@ export function addSession(s: Session): void {
   const all = getSessions()
   all.push(s)
   localStorage.setItem(SESSIONS_KEY, JSON.stringify(all))
+  notifyProgressUpdate()
 }
 
 export function exportCSV(): string {

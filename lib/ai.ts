@@ -1,8 +1,8 @@
 /**
  * ai.ts — AI Tutor for Quran memorisation feedback
  * 
- * Uses your OpenAI API key (GPT-4o-mini) to analyse recitation mistakes
- * and provide Tajweed feedback.
+ * Uses your OpenAI API key to compare a speech transcript with canonical
+ * Quran text. It does not analyse audio or Tajweed.
  * 
  * ✅ Ready to use. Requires OPENAI_API_KEY in .env.local
  * 
@@ -18,11 +18,14 @@ export interface RecitationFeedback {
   overallTip: string          // One key advice
 }
 
-const SYSTEM_PROMPT = `You are a Quran Tajweed teacher. Analyse the student's recitation 
-against the correct ayah text. Be precise and encouraging. Focus on:
+const SYSTEM_PROMPT = `Compare an Arabic speech transcript with the supplied canonical Quran text.
+Be precise and encouraging. Focus only on textual correspondence:
 1. Which words were correct and which were wrong
-2. Common Tajweed mistakes (madd, ghunnah, qalqalah, etc.)
-3. Specific advice for improvement
+2. Which words appear omitted, inserted, or substituted
+3. Specific advice about the textual differences
+
+Do not claim to assess Tajweed, madd, ghunnah, qalqalah, makharij, timing,
+pronunciation, or audio quality. You receive text only and cannot evaluate those.
 
 Respond ONLY in JSON format with this exact structure:
 {
@@ -69,7 +72,7 @@ export async function analyzeRecitation(
 Correct text: ${correctText}
 Student recited: ${recitedText}
 
-Analyse the recitation and provide feedback.`,
+Compare the transcript and canonical text and provide textual feedback.`,
           },
         ],
         temperature: 0.3,

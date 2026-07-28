@@ -1,0 +1,2086 @@
+.recitePage {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.backLink {
+  display: inline-flex;
+  margin-bottom: 22px;
+  color: var(--primary);
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pageHeading {
+  margin-bottom: 24px;
+}
+
+.pageHeading p,
+.pageHeading h1,
+.pageHeading span {
+  margin: 0;
+}
+
+.pageHeading p {
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.pageHeading h1 {
+  margin-top: 7px;
+  font-size: clamp(30px, 5vw, 46px);
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+}
+
+.pageHeading span {
+  display: block;
+  margin-top: 10px;
+  color: var(--text-dim);
+  font-size: 14px;
+}
+
+.selectionCard,
+.quranPanel {
+  margin-bottom: 22px;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  box-shadow: 0 12px 35px rgba(31, 27, 20, 0.05);
+}
+
+.selectionCard {
+  padding: 22px;
+}
+
+.selectionHeading,
+.quranPanelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.selectionHeading span,
+.quranPanelHeader span:first-child {
+  color: var(--primary);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.selectionHeading h2 {
+  margin: 4px 0 0;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+
+.selectionHeading > strong {
+  padding: 7px 11px;
+  color: var(--primary);
+  background: var(--primary-light);
+  border-radius: 999px;
+  font-size: 11px;
+}
+
+.modePicker {
+  margin: 20px 0;
+  padding: 4px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+}
+
+.modePicker button {
+  min-height: 40px;
+  padding: 0 12px;
+  color: var(--text-dim);
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.modePicker button.activeMode {
+  color: var(--primary);
+  background: var(--card-bg);
+  box-shadow: 0 5px 16px rgba(31, 27, 20, 0.08);
+}
+
+.modePicker button:disabled,
+.selectGrid select:disabled {
+  cursor: wait;
+  opacity: 0.58;
+}
+
+.selectGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.selectGrid label {
+  display: grid;
+  gap: 7px;
+}
+
+.selectGrid label > span {
+  color: var(--text-dim);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.selectGrid select {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  outline: 0;
+  font: inherit;
+  font-size: 12px;
+}
+
+.selectGrid select:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(24, 23, 19, 0.1);
+}
+
+.quranPanel {
+  overflow: hidden;
+}
+
+.quranPanelHeader {
+  padding: 18px 22px;
+  background: linear-gradient(100deg, rgba(248, 237, 207, 0.88), rgba(248, 245, 236, 0.82));
+  border-bottom: 1px solid var(--border);
+}
+
+.quranPanelHeader > div {
+  display: grid;
+  gap: 4px;
+}
+
+.quranPanelHeader strong {
+  font-size: 14px;
+}
+
+.surahTitleArabic {
+  color: var(--secondary) !important;
+  font-size: 24px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.ayahList {
+  max-height: 640px;
+  overflow-y: auto;
+}
+
+.ayahBlock {
+  position: relative;
+  padding: 26px 28px 24px;
+}
+
+.ayahBlock + .ayahBlock {
+  border-top: 1px solid var(--border);
+}
+
+.ayahNumber {
+  position: absolute;
+  top: 22px;
+  left: 22px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  color: var(--primary);
+  background: var(--primary-light);
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.arabicText {
+  padding-left: 46px;
+  color: var(--foreground);
+  font-size: clamp(29px, 4vw, 38px);
+  line-height: 2.15;
+  text-align: right;
+}
+
+.transliteration {
+  margin: 17px 0 0;
+  color: var(--primary);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.7;
+}
+
+.translation {
+  margin: 7px 0 0;
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.readingAid {
+  margin: 0;
+  padding: 14px 22px;
+  color: var(--text-dim);
+  background: rgba(198, 161, 91, 0.08);
+  border-top: 1px solid rgba(198, 161, 91, 0.18);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.noorGuide {
+  margin-bottom: 22px;
+}
+
+.recordingStudio {
+  position: relative;
+  margin-bottom: 24px;
+  padding: 24px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 28%, rgba(198, 161, 91, 0.12), transparent 33%),
+    linear-gradient(145deg, #181713 0%, #050505 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 24px;
+  color: #fdfcf8;
+  box-shadow: 0 22px 55px rgba(15, 44, 36, 0.2);
+}
+
+.recordingStudio::before {
+  content: '';
+  position: absolute;
+  top: -110px;
+  right: -80px;
+  width: 280px;
+  height: 280px;
+  border: 1px solid rgba(198, 161, 91, 0.13);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 32px rgba(198, 161, 91, 0.04),
+    0 0 0 64px rgba(198, 161, 91, 0.025);
+  pointer-events: none;
+}
+
+.studioHeader,
+.studioProgress,
+.waveform,
+.recordingCore,
+.playbackCard,
+.primaryStudioAction,
+.transcriptCard,
+.studioError {
+  position: relative;
+  z-index: 1;
+}
+
+.studioHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.studioHeader span {
+  color: #dec17d;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.studioHeader h2 {
+  margin: 5px 0 0;
+  color: #fff;
+  font-size: 21px;
+  letter-spacing: -0.025em;
+}
+
+.studioHeader p {
+  margin: 3px 0 0;
+  color: rgba(255, 255, 255, 0.56);
+  font-size: 11px;
+}
+
+.studioProgress {
+  width: min(100%, 500px);
+  margin: 26px auto 0;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.studioStep {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  color: rgba(255, 255, 255, 0.38);
+  font-size: 10px;
+}
+
+.studioStep:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 12px;
+  left: calc(50% + 17px);
+  width: calc(100% - 34px);
+  height: 1px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.studioStep > span {
+  width: 25px;
+  height: 25px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 50%;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.studioStep strong {
+  font-weight: 700;
+}
+
+.activeStep,
+.completedStep {
+  color: #f2d18c;
+}
+
+.activeStep > span {
+  color: #181713;
+  background: #e4c477;
+  border-color: #e4c477;
+  box-shadow: 0 0 0 5px rgba(228, 196, 119, 0.1);
+}
+
+.completedStep > span {
+  color: #fff3cf;
+  background: rgba(67, 164, 128, 0.2);
+  border-color: rgba(98, 196, 159, 0.48);
+}
+
+.completedStep:not(:last-child)::after {
+  background: rgba(98, 196, 159, 0.48);
+}
+
+.waveform {
+  height: 68px;
+  margin: 32px auto 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  opacity: 0.28;
+  transition: opacity 180ms ease;
+}
+
+.waveform i {
+  width: 3px;
+  display: block;
+  background: linear-gradient(to top, #d6b45f, #f0d28f);
+  border-radius: 999px;
+  transition: height 60ms linear;
+}
+
+.liveWaveform {
+  opacity: 1;
+}
+
+.recordingCore {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+
+.recordButton {
+  position: relative;
+  width: 92px;
+  height: 92px;
+  margin: -3px 0 18px;
+  display: grid;
+  place-items: center;
+  color: #201b13;
+  background: linear-gradient(145deg, #f2d794, #caa152);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  box-shadow:
+    0 15px 30px rgba(0, 0, 0, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  transition: transform 180ms ease, box-shadow 180ms ease, background 180ms ease;
+}
+
+.recordButton:hover {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow:
+    0 19px 36px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.recordButton:disabled {
+  cursor: wait;
+  opacity: 0.72;
+  transform: none;
+}
+
+.recordButton:focus-visible {
+  outline: 3px solid rgba(255, 255, 255, 0.75);
+  outline-offset: 5px;
+}
+
+.recordButton svg {
+  width: 34px;
+  height: 34px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.recordButton svg rect {
+  fill: currentColor;
+  stroke: currentColor;
+}
+
+.recordButtonRing {
+  position: absolute;
+  inset: -9px;
+  border: 1px solid rgba(238, 208, 137, 0.34);
+  border-radius: 50%;
+}
+
+.recording {
+  color: #fff;
+  background: linear-gradient(145deg, #d5544d, #a82f2b);
+  box-shadow:
+    0 15px 34px rgba(143, 31, 28, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+.recording .recordButtonRing {
+  border-color: rgba(255, 130, 124, 0.65);
+  animation: recording-ring 1.5s ease-out infinite;
+}
+
+.recordingCore > strong {
+  color: #fff;
+  font-size: 16px;
+}
+
+.recordingCore > p {
+  max-width: 470px;
+  margin: 7px 0 0;
+  color: rgba(255, 255, 255, 0.58);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.playbackCard {
+  margin-top: 25px;
+  padding: 14px 16px;
+  display: grid;
+  grid-template-columns: minmax(190px, 0.65fr) 1fr;
+  align-items: center;
+  gap: 18px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 15px;
+}
+
+.playbackCard > div {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.playbackCard > div > div {
+  display: grid;
+  gap: 3px;
+}
+
+.playbackCard strong {
+  color: #fff;
+  font-size: 12px;
+}
+
+.playbackCard div span:last-child {
+  color: rgba(255, 255, 255, 0.48);
+  font-size: 9px;
+}
+
+.playbackIcon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  color: #e6c67d !important;
+  background: rgba(230, 198, 125, 0.12);
+  border-radius: 10px;
+}
+
+.playbackIcon svg {
+  width: 17px;
+  height: 17px;
+  fill: currentColor;
+}
+
+.playbackCard audio {
+  width: 100%;
+  height: 36px;
+  filter: sepia(0.12) saturate(0.8);
+}
+
+.primaryStudioAction {
+  min-height: 47px;
+  margin: 16px auto 0;
+  padding: 0 23px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  color: #181713;
+  background: #f1d28a;
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.16);
+}
+
+.primaryStudioAction:hover:not(:disabled) {
+  background: #f7dfa5;
+}
+
+.primaryStudioAction:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.primaryStudioAction svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.checkAction {
+  color: #201b13;
+  background: #d6b45f;
+}
+
+.automaticCheck {
+  width: min(100%, 500px);
+  margin: 22px auto 0;
+  padding: 15px 17px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  background: rgba(159, 216, 194, 0.1);
+  border: 1px solid rgba(159, 216, 194, 0.2);
+  border-radius: 15px;
+}
+
+.automaticCheck > .loadingDot {
+  width: 11px;
+  height: 11px;
+  flex: 0 0 auto;
+  color: #f8e7bd;
+  background: currentColor;
+  box-shadow: 0 0 0 6px rgba(159, 216, 194, 0.08);
+}
+
+.automaticCheck > div {
+  display: grid;
+  gap: 3px;
+}
+
+.automaticCheck strong {
+  color: #fff;
+  font-size: 11px;
+}
+
+.automaticCheck div span {
+  color: rgba(255, 255, 255, 0.56);
+  font-size: 9px;
+}
+
+.transcriptCard {
+  margin-top: 18px;
+  padding: 18px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+}
+
+.transcriptCard > div {
+  display: grid;
+  gap: 2px;
+}
+
+.transcriptCard span {
+  color: #e0bf74;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.transcriptCard strong {
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 11px;
+}
+
+.transcriptCard p {
+  margin: 10px 0 0;
+  color: #fff;
+  font-size: 25px;
+  text-align: right;
+}
+
+.studioError {
+  margin-top: 16px;
+  padding: 12px 14px;
+  display: grid;
+  gap: 3px;
+  color: #ffd4d1;
+  background: rgba(180, 50, 45, 0.18);
+  border: 1px solid rgba(255, 133, 126, 0.24);
+  border-radius: 12px;
+}
+
+.studioError strong {
+  font-size: 11px;
+}
+
+.studioError span {
+  color: rgba(255, 226, 223, 0.7);
+  font-size: 10px;
+}
+
+.studioError button {
+  width: fit-content;
+  margin-top: 7px;
+  padding: 7px 10px;
+  color: #fff2f0;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 750;
+}
+
+.loadingDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: loading-pulse 1s ease-in-out infinite;
+}
+
+.howToFooter {
+  margin-top: 44px;
+  padding: 34px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 92% 0, rgba(198, 161, 91, 0.13), transparent 30%),
+    var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 26px;
+  box-shadow: 0 14px 38px rgba(31, 27, 20, 0.06);
+}
+
+.guideIntro {
+  display: grid;
+  grid-template-columns: 0.9fr 1fr;
+  align-items: end;
+  gap: 40px;
+}
+
+.guideIntro span {
+  color: var(--primary);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.guideIntro h2 {
+  margin: 7px 0 0;
+  font-size: clamp(24px, 4vw, 34px);
+  letter-spacing: -0.035em;
+}
+
+.guideIntro > p {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.guideSteps {
+  margin: 30px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  list-style: none;
+}
+
+.automaticGuideSteps {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.guideSteps li {
+  position: relative;
+  min-width: 0;
+  padding: 0 17px;
+}
+
+.guideSteps li:first-child {
+  padding-left: 0;
+}
+
+.guideSteps li:last-child {
+  padding-right: 0;
+}
+
+.guideSteps li + li {
+  border-left: 1px solid var(--border);
+}
+
+.guideNumber {
+  display: block;
+  color: rgba(24, 23, 19, 0.44);
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: 0.1em;
+}
+
+.guideIcon {
+  width: 37px;
+  height: 37px;
+  margin: 12px 0 14px;
+  display: grid;
+  place-items: center;
+  color: var(--primary);
+  background: var(--primary-light);
+  border-radius: 11px;
+}
+
+.guideIcon svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.guideSteps strong {
+  display: block;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.guideSteps p {
+  margin: 6px 0 0;
+  color: var(--text-dim);
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.guidanceNote {
+  margin-top: 28px;
+  padding: 13px 15px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--text-dim);
+  background: rgba(198, 161, 91, 0.08);
+  border: 1px solid rgba(198, 161, 91, 0.17);
+  border-radius: 13px;
+}
+
+.guidanceNote > span {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  color: #fff;
+  background: var(--secondary);
+  border-radius: 50%;
+  font-family: Georgia, serif;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.guidanceNote p {
+  margin: 1px 0 0;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+@keyframes recording-ring {
+  0% { transform: scale(0.96); opacity: 0.9; }
+  75%, 100% { transform: scale(1.28); opacity: 0; }
+}
+
+@keyframes loading-pulse {
+  0%, 100% { transform: scale(0.7); opacity: 0.45; }
+  50% { transform: scale(1); opacity: 1; }
+}
+
+@media (max-width: 820px) {
+  .guideSteps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 0;
+  }
+
+  .guideSteps li {
+    padding: 0 18px;
+  }
+
+  .guideSteps li:nth-child(odd) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .guideSteps li:nth-child(even) {
+    padding-right: 0;
+    border-left: 1px solid var(--border);
+  }
+}
+
+@media (max-width: 680px) {
+  .selectionHeading,
+  .quranPanelHeader {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .modePicker,
+  .selectGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .ayahBlock {
+    padding: 22px 18px;
+  }
+
+  .ayahNumber {
+    position: static;
+    margin-bottom: 8px;
+  }
+
+  .arabicText {
+    padding-left: 0;
+    font-size: 28px;
+  }
+
+  .surahTitleArabic {
+    align-self: flex-end;
+  }
+
+  .recordingStudio {
+    padding: 20px 16px;
+    border-radius: 20px;
+  }
+
+  .studioHeader,
+  .playbackCard,
+  .guideIntro {
+    grid-template-columns: 1fr;
+  }
+
+  .studioHeader {
+    display: grid;
+    gap: 5px;
+  }
+
+  .studioHeader p {
+    margin: 0;
+  }
+
+  .studioProgress {
+    margin-top: 22px;
+  }
+
+  .waveform {
+    gap: 3px;
+  }
+
+  .waveform i {
+    width: 2px;
+  }
+
+  .recordButton {
+    width: 84px;
+    height: 84px;
+  }
+
+  .playbackCard {
+    display: grid;
+    gap: 12px;
+  }
+
+  .howToFooter {
+    margin-top: 34px;
+    padding: 25px 20px;
+    border-radius: 21px;
+  }
+
+  .guideIntro {
+    gap: 10px;
+  }
+
+  .guideSteps {
+    grid-template-columns: 1fr;
+    gap: 0;
+    margin-top: 25px;
+  }
+
+  .guideSteps li,
+  .guideSteps li:first-child,
+  .guideSteps li:last-child,
+  .guideSteps li:nth-child(odd),
+  .guideSteps li:nth-child(even) {
+    min-height: 94px;
+    padding: 16px 0 16px 55px;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .guideSteps li:first-child {
+    border-top: 0;
+  }
+
+  .guideNumber {
+    margin-bottom: 3px;
+  }
+
+  .guideIcon {
+    position: absolute;
+    top: 17px;
+    left: 0;
+    margin: 0;
+  }
+
+  .guidanceNote {
+    margin-top: 16px;
+  }
+}
+
+/* Refined recitation workspace */
+.recitePage {
+  max-width: 980px;
+}
+
+.pageHeading {
+  position: relative;
+  padding: 10px 0 6px;
+}
+
+.pageHeading h1 {
+  max-width: 720px;
+  font-family: var(--heading-font);
+  font-weight: 600;
+}
+
+.selectionCard,
+.quranPanel {
+  border-color: var(--border);
+  border-radius: 22px;
+  box-shadow: var(--shadow-card);
+}
+
+.modePicker {
+  background: #f5f1e8;
+  border-color: #e7dece;
+}
+
+.modePicker button.activeMode {
+  color: var(--primary);
+  background: #fff;
+  box-shadow: 0 7px 18px rgba(43, 57, 49, 0.08);
+}
+
+.quranPanelHeader {
+  background:
+    radial-gradient(circle at 92% 0, rgba(212, 169, 66, 0.12), transparent 34%),
+    linear-gradient(110deg, #f8edcf, #fbf8f0);
+}
+
+.arabicText {
+  font-size: clamp(31px, 4vw, 41px);
+  line-height: 2.25;
+}
+
+.recordingStudio {
+  min-height: 390px;
+  padding: 27px 30px 30px;
+  color: var(--foreground);
+  background:
+    radial-gradient(circle at 100% 0, rgba(212, 169, 66, 0.12), transparent 27%),
+    radial-gradient(circle at 0 100%, rgba(201, 154, 53, 0.07), transparent 29%),
+    linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(250, 247, 239, 0.98));
+  border: 1px solid #e3dac8;
+  border-radius: 26px;
+  box-shadow: 0 20px 55px rgba(31, 27, 20, 0.095);
+}
+
+.recordingStudio::before {
+  top: -88px;
+  right: -64px;
+  width: 260px;
+  height: 260px;
+  border-color: rgba(201, 154, 53, 0.08);
+  box-shadow:
+    0 0 0 30px rgba(201, 154, 53, 0.025),
+    0 0 0 60px rgba(201, 154, 53, 0.014);
+}
+
+.studioHeader span {
+  color: #a57a28;
+}
+
+.studioHeader h2,
+.recordingCore > strong,
+.playbackCard strong {
+  color: var(--foreground);
+}
+
+.studioHeader p,
+.recordingCore > p {
+  color: var(--text-dim);
+}
+
+.studioProgress {
+  margin-top: 24px;
+}
+
+.studioStep {
+  color: #9aa39d;
+}
+
+.studioStep:not(:last-child)::after {
+  background: #deddd6;
+}
+
+.studioStep > span {
+  background: #fff;
+  border-color: #d9ddd6;
+}
+
+.activeStep,
+.completedStep {
+  color: var(--primary);
+}
+
+.activeStep > span {
+  color: #fff;
+  background: var(--primary);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 5px rgba(201, 154, 53, 0.09);
+}
+
+.completedStep > span {
+  color: #fff;
+  background: #c9a548;
+  border-color: #c9a548;
+}
+
+.completedStep:not(:last-child)::after {
+  background: #d6b45f;
+}
+
+.waveform {
+  height: 54px;
+  margin-top: 27px;
+  opacity: 0.4;
+}
+
+.waveform i {
+  background: linear-gradient(to top, #d6b45f, #d3ac51);
+}
+
+.recordingCore {
+  position: relative;
+  min-height: 180px;
+  align-content: center;
+}
+
+.recordingCore::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: -11px;
+  left: 50%;
+  width: 168px;
+  height: 172px;
+  background: linear-gradient(180deg, rgba(248, 237, 207, 0.68), rgba(248, 244, 234, 0.22));
+  border: 1px solid rgba(201, 154, 53, 0.1);
+  border-bottom: 0;
+  border-radius: 86px 86px 24px 24px;
+  transform: translateX(-50%);
+}
+
+.recordButton {
+  width: 78px;
+  height: 78px;
+  margin: 4px 0 17px;
+  color: #fff8e8;
+  background:
+    radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.16), transparent 30%),
+    linear-gradient(145deg, #181713, #050505);
+  border: 1px solid rgba(212, 169, 66, 0.78);
+  box-shadow:
+    0 13px 29px rgba(201, 154, 53, 0.25),
+    inset 0 0 0 4px rgba(255, 255, 255, 0.06);
+}
+
+.recordButton:hover {
+  box-shadow:
+    0 17px 34px rgba(201, 154, 53, 0.29),
+    inset 0 0 0 4px rgba(255, 255, 255, 0.07);
+}
+
+.recordButtonRing {
+  inset: -8px;
+  border-color: rgba(212, 169, 66, 0.4);
+}
+
+.recording {
+  background: linear-gradient(145deg, #bd554e, #923b36);
+  border-color: rgba(255, 205, 161, 0.72);
+}
+
+.recordingCore > strong {
+  font-family: var(--heading-font);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.recordingCore > p {
+  font-size: 10px;
+}
+
+.playbackCard,
+.transcriptCard {
+  background: rgba(250, 247, 238, 0.74);
+  border-color: rgba(201, 154, 53, 0.12);
+}
+
+.playbackCard div span:last-child,
+.transcriptCard strong {
+  color: var(--text-dim);
+}
+
+.playbackIcon {
+  color: var(--primary) !important;
+  background: #fff;
+  border: 1px solid var(--border);
+}
+
+.primaryStudioAction {
+  min-height: 49px;
+  color: #fff;
+  background: linear-gradient(135deg, #181713, #050505);
+  border: 1px solid rgba(212, 169, 66, 0.24);
+  border-radius: 13px;
+  box-shadow: 0 10px 23px rgba(201, 154, 53, 0.18);
+}
+
+.primaryStudioAction:hover:not(:disabled) {
+  background: linear-gradient(135deg, #181713, #050505);
+  transform: translateY(-1px);
+}
+
+.checkAction {
+  color: #201b13;
+  background: linear-gradient(135deg, #f0d387, #d8ab47);
+  border-color: rgba(154, 107, 24, 0.2);
+}
+
+.checkAction:hover:not(:disabled) {
+  background: linear-gradient(135deg, #f6dfa3, #e0b756);
+}
+
+.transcriptCard span {
+  color: #9b7327;
+}
+
+.transcriptCard p {
+  color: var(--foreground);
+}
+
+.studioError {
+  color: #8f3733;
+  background: var(--danger-bg);
+  border-color: rgba(185, 76, 72, 0.2);
+}
+
+.studioError span {
+  color: #8c5f5b;
+}
+
+.howToFooter {
+  background:
+    radial-gradient(circle at 92% 0, rgba(212, 169, 66, 0.12), transparent 30%),
+    rgba(255, 255, 255, 0.88);
+  box-shadow: var(--shadow-card);
+}
+
+.resultDisclaimer {
+  margin-bottom: 16px;
+  padding: 13px 15px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+}
+
+.resultDisclaimer > span {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  color: #fff;
+  background: var(--primary);
+  border-radius: 50%;
+  font-family: Georgia, serif;
+  font-size: 11px;
+}
+
+.resultDisclaimer p {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.resultDisclaimer strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--foreground);
+}
+
+.feedbackCard {
+  margin-bottom: 24px;
+  padding: 26px;
+  background:
+    radial-gradient(circle at 100% 0, rgba(212, 169, 66, 0.1), transparent 28%),
+    var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  box-shadow: var(--shadow-card);
+}
+
+.feedbackHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.feedbackHeading > div {
+  display: grid;
+  gap: 5px;
+}
+
+.feedbackHeading span {
+  color: var(--primary);
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.feedbackHeading h3 {
+  margin: 0;
+  font-size: 23px;
+}
+
+.feedbackHeading > strong {
+  color: var(--primary);
+  font-family: var(--heading-font);
+  font-size: 38px;
+  font-weight: 600;
+}
+
+.feedbackHeading > strong small {
+  font-size: 17px;
+}
+
+.accuracyTrack {
+  height: 8px;
+  margin: 20px 0;
+  overflow: hidden;
+  background: var(--hover);
+  border-radius: 999px;
+}
+
+.accuracyTrack > span {
+  height: 100%;
+  display: block;
+  border-radius: inherit;
+  transition: width 400ms ease;
+}
+
+.accuracyStrong { background: #c99a35; }
+.accuracyDeveloping { background: #c99d3f; }
+.accuracyWeak { background: #ba554f; }
+
+.teacherTip {
+  padding: 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: var(--primary-light);
+  border: 1px solid rgba(201, 154, 53, 0.12);
+  border-radius: 14px;
+}
+
+.teacherTip > span {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  color: #fff;
+  background: var(--primary);
+  border: 1px solid rgba(212, 169, 66, 0.56);
+  border-radius: 11px;
+  font-family: var(--font-amiri), serif;
+  font-size: 18px;
+}
+
+.teacherTip p {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.teacherTip strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--foreground);
+  font-size: 10px;
+}
+
+.suggestionList {
+  margin-top: 18px;
+}
+
+.suggestionList > strong {
+  font-size: 12px;
+}
+
+.suggestionList ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.wordResults {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.wordsToReview,
+.correctWords {
+  padding: 15px;
+  border-radius: 14px;
+}
+
+.wordsToReview {
+  background: var(--danger-bg);
+  border: 1px solid rgba(185, 76, 72, 0.15);
+}
+
+.correctWords {
+  background: var(--success-bg);
+  border: 1px solid rgba(169, 124, 37, 0.15);
+}
+
+.wordsToReview > strong,
+.correctWords > strong {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10px;
+}
+
+.wordsToReview > strong { color: #9b413d; }
+.correctWords > strong { color: #a97c25; }
+
+.wordsToReview > div,
+.correctWords > div {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.wordsToReview div > span,
+.correctWords div > span {
+  padding: 4px 8px;
+  background: rgba(255, 255, 255, 0.68);
+  border-radius: 7px;
+  font-family: var(--font-amiri), serif;
+  font-size: 14px;
+}
+
+.feedbackActions {
+  margin-top: 20px;
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.secondaryResultAction,
+.primaryResultAction {
+  min-height: 42px;
+  padding: 0 18px;
+  border-radius: 11px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.secondaryResultAction {
+  color: var(--primary);
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+}
+
+.primaryResultAction {
+  color: #fff;
+  background: var(--primary);
+  border: 1px solid var(--primary);
+}
+
+.sessionComplete {
+  margin-bottom: 20px;
+  padding: 28px;
+  display: grid;
+  justify-items: center;
+  color: #fff;
+  text-align: center;
+  background:
+    radial-gradient(circle at 50% 0, rgba(237, 209, 139, 0.2), transparent 35%),
+    linear-gradient(135deg, #181713, #050505);
+  border: 1px solid rgba(212, 169, 66, 0.3);
+  border-radius: 22px;
+  box-shadow: 0 18px 44px rgba(201, 154, 53, 0.18);
+}
+
+.completeMark {
+  width: 42px;
+  height: 42px;
+  margin-bottom: 11px;
+  display: grid;
+  place-items: center;
+  color: #201b13;
+  background: #e5c36d;
+  border-radius: 50%;
+  font-size: 17px;
+  font-weight: 850;
+}
+
+.sessionComplete > span:not(.completeMark) {
+  color: #e9ca79;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.sessionComplete h3 {
+  margin: 5px 0 0;
+  color: #fff;
+  font-size: 24px;
+}
+
+.sessionComplete p {
+  margin: 7px 0 0;
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 11px;
+}
+
+.sessionComplete button {
+  min-height: 40px;
+  margin-top: 16px;
+  padding: 0 17px;
+  color: #201b13;
+  background: #efd186;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+@media (max-width: 680px) {
+  .recordingStudio {
+    min-height: 0;
+    padding: 21px 17px 25px;
+  }
+
+  .recordingCore {
+    min-height: 174px;
+  }
+
+  .recordButton {
+    width: 76px;
+    height: 76px;
+  }
+
+  .feedbackCard {
+    padding: 21px 17px;
+  }
+
+  .wordResults {
+    grid-template-columns: 1fr;
+  }
+
+  .feedbackActions > button {
+    width: 100%;
+  }
+}
+
+/* Compact recitation journey */
+.quranPanel {
+  margin-bottom: 14px;
+}
+
+.ayahList {
+  max-height: 430px;
+}
+
+.quranPanelActions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.quranPanelActions > a {
+  min-height: 36px;
+  padding: 0 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #fff;
+  background: var(--primary);
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.quranPanelActions > a:hover {
+  background: var(--primary-light);
+  transform: translateY(-1px);
+}
+
+.referenceAudio {
+  margin-bottom: 14px;
+  overflow: hidden;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.referenceAudio > summary {
+  min-height: 62px;
+  padding: 0 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.referenceAudio > summary::-webkit-details-marker,
+.transcriptCard > summary::-webkit-details-marker {
+  display: none;
+}
+
+.referenceAudio > summary span {
+  display: grid;
+  gap: 3px;
+}
+
+.referenceAudio > summary strong {
+  color: var(--foreground);
+  font-size: 11px;
+}
+
+.referenceAudio > summary small {
+  color: var(--text-dim);
+  font-size: 9px;
+}
+
+.referenceAudio > summary i {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  display: grid;
+  place-items: center;
+  color: var(--primary);
+  background: var(--primary-soft);
+  border-radius: 50%;
+  font-style: normal;
+  font-weight: 700;
+  transition: transform 180ms ease;
+}
+
+.referenceAudio[open] > summary i {
+  transform: rotate(45deg);
+}
+
+.referenceAudioContent {
+  padding: 0 10px 10px;
+}
+
+.referenceAudioContent > :global(*) {
+  margin-bottom: 0 !important;
+  box-shadow: none !important;
+}
+
+.recordingStudio {
+  min-height: 0;
+  margin-bottom: 16px;
+  padding: 20px 22px;
+  border-radius: 20px;
+}
+
+.studioHeader {
+  align-items: center;
+}
+
+.studioHeader h2 {
+  font-size: 20px;
+}
+
+.recordingCore {
+  min-height: 0;
+  margin-top: 17px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  justify-items: stretch;
+  gap: 16px;
+  text-align: left;
+}
+
+.recordingCore::before {
+  display: none;
+}
+
+.recordButton {
+  width: 70px;
+  height: 70px;
+  margin: 0;
+}
+
+.recordingCore > div {
+  display: grid;
+  gap: 4px;
+}
+
+.recordingCore > div > strong {
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.recordingCore > div > p {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.waveform {
+  height: 34px;
+  margin: 10px 0 0;
+  gap: 4px;
+}
+
+.playbackCard,
+.automaticCheck {
+  margin-top: 12px;
+}
+
+.transcriptCard {
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.transcriptCard > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.transcriptCard > summary span {
+  color: var(--text-dim);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.transcriptCard > summary strong {
+  color: var(--primary);
+  font-size: 9px;
+}
+
+.transcriptCard p {
+  margin: 10px 0 0;
+  font-size: 22px;
+}
+
+.feedbackCard {
+  max-width: 760px;
+  margin: 0 auto 18px;
+  padding: 22px;
+  border-radius: 20px;
+}
+
+.resultSummary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+}
+
+.scoreRing {
+  width: 92px;
+  height: 92px;
+  padding: 7px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+
+.scoreRing > strong {
+  width: 78px;
+  height: 78px;
+  display: grid;
+  place-items: center;
+  color: var(--primary);
+  background: var(--card);
+  border-radius: 50%;
+  font-family: var(--font-heading), Georgia, serif;
+  font-size: 28px;
+}
+
+.scoreRing small {
+  font-family: var(--font-body), sans-serif;
+  font-size: 11px;
+}
+
+.resultSummary > div:last-child > span {
+  color: var(--gold-deep);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.resultSummary h3 {
+  margin: 3px 0 0;
+  color: var(--foreground);
+  font-family: var(--font-heading), Georgia, serif;
+  font-size: 25px;
+}
+
+.resultSummary p {
+  max-width: 520px;
+  margin: 6px 0 0;
+  color: var(--text-dim);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.feedbackCard .wordsToReview {
+  margin-top: 18px;
+  padding: 13px 14px;
+}
+
+.reviewFocus {
+  margin-top: 17px;
+  padding: 14px 15px;
+  display: grid;
+  grid-template-columns: minmax(125px, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: 7px 18px;
+  background: var(--accent-soft);
+  border: 1px solid rgba(201, 154, 53, 0.22);
+  border-radius: 13px;
+}
+
+.reviewFocus > div:first-child {
+  display: grid;
+  gap: 3px;
+}
+
+.reviewFocus > div:first-child span {
+  color: var(--gold-deep);
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.reviewFocus > div:first-child strong {
+  color: var(--foreground);
+  font-size: 13px;
+}
+
+.focusWords {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.focusWords span {
+  padding: 5px 9px;
+  color: var(--foreground);
+  background: #fff;
+  border: 1px solid rgba(201, 154, 53, 0.24);
+  border-radius: 9px;
+  font-size: 18px;
+}
+
+.reviewFocus > p {
+  grid-column: 1 / -1;
+  margin: 2px 0 0;
+  color: var(--text-dim);
+  font-size: 9px;
+  line-height: 1.55;
+}
+
+.mismatchList {
+  margin-top: 12px;
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px !important;
+}
+
+.mismatchItem {
+  padding: 11px 12px;
+  display: grid !important;
+  gap: 8px !important;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+}
+
+.mismatchItem > small {
+  color: #9b413d;
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.mismatchItem > span {
+  padding: 0 !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px !important;
+  color: var(--foreground) !important;
+  background: transparent !important;
+}
+
+.mismatchItem em {
+  color: var(--text-muted);
+  font-size: 8px;
+  font-style: normal;
+}
+
+.mismatchItem b {
+  color: var(--foreground);
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.allMatched {
+  margin-top: 18px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--success);
+  background: var(--success-soft);
+  border: 1px solid color-mix(in srgb, var(--success) 22%, transparent);
+  border-radius: 12px;
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.matchedDetails {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.matchedDetails > summary {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 700;
+  list-style: none;
+}
+
+.matchedDetails > summary::-webkit-details-marker {
+  display: none;
+}
+
+.matchedDetails > div {
+  margin-top: 9px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.matchedDetails > div span {
+  padding: 5px 8px;
+  color: var(--success);
+  background: var(--success-soft);
+  border-radius: 8px;
+  font-size: 17px;
+}
+
+.feedbackActions {
+  margin-top: 16px;
+}
+
+.feedbackActions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.resultScope {
+  margin: 14px 0 0;
+  padding-top: 10px;
+  color: var(--text-muted);
+  border-top: 1px solid var(--border);
+  font-size: 8px;
+  text-align: right;
+}
+
+@media (max-width: 680px) {
+  .quranPanelActions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .referenceAudio > summary {
+    min-height: 58px;
+    padding: 0 14px;
+  }
+
+  .recordingStudio {
+    min-height: 0;
+    padding: 17px;
+  }
+
+  .studioHeader {
+    display: grid;
+    gap: 4px;
+  }
+
+  .recordingCore {
+    min-height: 0;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .recordButton {
+    width: 64px;
+    height: 64px;
+  }
+
+  .resultSummary {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+  }
+
+  .feedbackCard {
+    padding: 18px 15px;
+  }
+
+  .reviewFocus {
+    grid-template-columns: 1fr;
+  }
+
+  .reviewFocus > p {
+    grid-column: auto;
+  }
+
+  .mismatchList {
+    grid-template-columns: 1fr;
+  }
+
+  .resultScope {
+    text-align: center;
+  }
+}

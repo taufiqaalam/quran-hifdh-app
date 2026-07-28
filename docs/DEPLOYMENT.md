@@ -1,0 +1,65 @@
+# Deployment
+
+## Vercel
+
+1. Import `taufiqaalam/quran-hifdh-app` into Vercel.
+2. Keep the framework preset as Next.js.
+3. Add the required environment variables.
+4. Deploy.
+
+Minimum configuration for recitation feedback:
+
+```env
+OPENAI_API_KEY=...
+```
+
+Optional cloud-account configuration:
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=...
+NEXT_PUBLIC_SUPABASE_ANON_KEY=...
+SUPABASE_SERVICE_ROLE_KEY=...
+```
+
+Optional billing prototype configuration:
+
+```env
+STRIPE_SECRET_KEY=...
+STRIPE_WEBHOOK_SECRET=...
+```
+
+## Supabase
+
+Run `supabase/001_schema.sql` in the Supabase SQL editor and follow
+`SETUP_SUPABASE.md`. Confirm row-level security before enabling accounts for
+external users.
+
+## Pre-deployment checks
+
+```bash
+npm install
+npm run lint
+npm run build
+```
+
+Manually confirm:
+
+- microphone permission works on HTTPS;
+- stopping a recording automatically produces a result;
+- single, range and whole-sūrah selections remain bounded and responsive;
+- Qur’an text, transliteration and audio load correctly;
+- no API key appears in browser source or analytics;
+- the result is labelled as textual comparison, not tajwīd assessment.
+
+## Security notes
+
+- Do not commit `.env.local`.
+- Keep Supabase service-role and Stripe keys server-only.
+- Verify Stripe webhook signatures before enabling production billing.
+- Review audio retention and deletion policies before storing recordings.
+- Configure rate limits for transcription and verification endpoints.
+
+## Rollback
+
+Vercel keeps previous deployments. If a release introduces a regression, promote
+the last known-good deployment while the issue is corrected on a new branch.

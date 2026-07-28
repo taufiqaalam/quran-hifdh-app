@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
-import { getSurah, type Surah } from '@/lib/quran-data'
+import { getSurah, QURAN_SOURCES, type Surah } from '@/lib/quran-data'
 import { getAyahProgress } from '@/lib/store'
-import VirtualTeacher from '@/components/teacher/VirtualTeacher'
+import QuranAudioPlayer from '@/components/quran/QuranAudioPlayer'
 import Link from 'next/link'
+import { ArrowLeft, BookOpen, CheckCircle2, Clock3, Mic } from 'lucide-react'
 
 interface AyahProgress {
   ayahNumber: number
@@ -18,24 +19,18 @@ export default function SurahPage() {
   const surahId = parseInt(params.id as string)
   const [surah, setSurah] = useState<Surah | null>(null)
   const [loading, setLoading] = useState(true)
-  const [progress, setProgress] = useState<Map<number, AyahProgress>>(new Map())
-  const [stats, setStats] = useState({ memorised: 0, total: 0 })
+  const progressEntries = getAyahProgress(surahId) as AyahProgress[]
+  const progress = new Map<number, AyahProgress>()
+  progressEntries.forEach(item => progress.set(item.ayahNumber, item))
+  const stats = {
+    memorised: progressEntries.filter(item => item.status === 'memorised').length,
+    total: progressEntries.length,
+  }
 
   useEffect(() => {
     getSurah(surahId).then(s => {
       setSurah(s)
       setLoading(false)
-    })
-  }, [surahId])
-
-  useEffect(() => {
-    const p = getAyahProgress(surahId)
-    const map = new Map<number, AyahProgress>()
-    p.forEach((item: AyahProgress) => map.set(item.ayahNumber, item))
-    setProgress(map)
-    setStats({
-      memorised: p.filter((item: AyahProgress) => item.status === 'memorised').length,
-      total: p.length,
     })
   }, [surahId])
 
@@ -46,14 +41,9 @@ export default function SurahPage() {
 
   return (
     <div>
-      <Link href="/" style={{ color: '#059669', textDecoration: 'none', fontSize: 14, display: 'block', marginBottom: 16 }}>
-        ← Back to Dashboard
+      <Link href="/" style={{ color: 'var(--primary)', textDecoration: 'none', fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 7, marginBottom: 16 }}>
+        <ArrowLeft size={15} aria-hidden="true" /> Back to Dashboard
       </Link>
-
-      <VirtualTeacher
-        state={stats.memorised > 0 ? 'ready_to_begin' : 'welcome'}
-        contextOverride={{ lastSurahId: surahId, lastAyahNumber: stats.memorised + 1, totalSessions: 0 }}
-      />
 
       <div style={{ background: 'white', borderRadius: 12, padding: 24, border: '1px solid #e5e7eb', marginBottom: 24 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -62,11 +52,12 @@ export default function SurahPage() {
             <h2 style={{ fontSize: 18, color: '#6b7280', fontWeight: 500, marginBottom: 4 }}>{surah.nameEn}</h2>
             <p style={{ fontSize: 13, color: '#9ca3af' }}>{surah.ayahCount} ayat · {surah.revelationType} · Juz 30 · Pages {surah.pageStart}-{surah.pageEnd}</p>
           </div>
-          <Link href={`/recite?surah=${surahId}&ayah=1`} style={{
-            background: '#059669', color: 'white', padding: '10px 24px',
-            borderRadius: 8, textDecoration: 'none', fontSize: 14, fontWeight: 600
+          <Link href={`/recite?surah=${surahId}&mode=surah`} style={{
+            background: 'var(--primary)', color: 'white', padding: '10px 24px',
+            borderRadius: 8, textDecoration: 'none', fontSize: 14, fontWeight: 600,
+            display: 'inline-flex', alignItems: 'center', gap: 8,
           }}>
-            🎤 Start Reciting
+            <Mic size={17} aria-hidden="true" /> Recite this Surah
           </Link>
         </div>
 
@@ -76,16 +67,28 @@ export default function SurahPage() {
             <span>{percent}%</span>
           </div>
           <div style={{ height: 8, background: '#e5e7eb', borderRadius: 4, overflow: 'hidden' }}>
-            <div style={{ height: '100%', width: `${percent}%`, background: 'linear-gradient(90deg, #059669, #22c55e)', borderRadius: 4, transition: 'width 0.5s' }} />
+            <div style={{ height: '100%', width: `${percent}%`, background: 'linear-gradient(90deg, var(--primary), var(--accent))', borderRadius: 4, transition: 'width 0.5s' }} />
           </div>
         </div>
       </div>
 
+      <QuranAudioPlayer
+        title={`${surah.nameEn} · Complete sūrah`}
+        verses={surah.ayat.map(ayah => ({
+          surahId: ayah.surahId,
+          ayahNumber: ayah.ayahNumber,
+        }))}
+      />
+
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {surah.ayat.map(ayah => {
           const prog = progress.get(ayah.ayahNumber)
-          const statusColor = prog?.status === 'memorised' ? '#22c55e' : prog?.status === 'reviewing' ? '#eab308' : '#ef4444'
-          const statusIcon = prog?.status === 'memorised' ? '✅' : prog?.status === 'reviewing' ? '🟡' : '🔴'
+          const statusColor = prog?.status === 'memorised' ? 'var(--accent)' : prog?.status === 'reviewing' ? 'var(--warning)' : 'var(--danger)'
+          const StatusIcon = prog?.status === 'memorised'
+            ? CheckCircle2
+            : prog?.status === 'reviewing'
+              ? Clock3
+              : BookOpen
           const statusText = prog?.status === 'memorised' ? 'Memorised' : prog?.status === 'reviewing' ? 'Reviewing' : 'Learning'
 
           return (
@@ -106,14 +109,17 @@ export default function SurahPage() {
                   {ayah.ayahNumber}
                 </div>
                 <div style={{ flex: 1 }}>
-                  <div className="quran-text" style={{ fontSize: 22, marginBottom: 4, direction: 'rtl', textAlign: 'right' }}>
-                    {ayah.textAr}
+                  <div className="quran-text" lang="ar" style={{ fontSize: 29, marginBottom: 10, direction: 'rtl', textAlign: 'right', lineHeight: 2.1 }}>
+                    {ayah.textIndopak}
                   </div>
-                  <div style={{ fontSize: 13, color: '#6b7280' }}>{ayah.textEn}</div>
+                  <div style={{ fontSize: 13, color: 'var(--primary)', fontWeight: 600, lineHeight: 1.7, marginBottom: 4 }}>
+                    {ayah.textTransliteration}
+                  </div>
+                  <div style={{ fontSize: 13, color: '#6b7280', lineHeight: 1.65 }}>{ayah.textEn}</div>
                 </div>
                 {prog && (
                   <div style={{ fontSize: 11, color: statusColor, fontWeight: 600, whiteSpace: 'nowrap', marginTop: 4 }}>
-                    {statusIcon} {statusText}
+                    <StatusIcon size={14} aria-hidden="true" /> {statusText}
                     {prog.accuracy > 0 && <span style={{ marginLeft: 4 }}>{prog.accuracy}%</span>}
                   </div>
                 )}
@@ -121,6 +127,17 @@ export default function SurahPage() {
             </Link>
           )
         })}
+      </div>
+
+      <div style={{
+        marginTop: 18, padding: 14, borderRadius: 12,
+        background: 'rgba(198, 161, 91, 0.08)', border: '1px solid rgba(198, 161, 91, 0.2)',
+        color: 'var(--text-dim)', fontSize: 11, lineHeight: 1.6,
+      }}>
+        Arabic uses the {QURAN_SOURCES.arabicEdition} script from {QURAN_SOURCES.provider}.
+        The verified Uthmani edition remains stored as a fallback. English meaning is
+        {' '}{QURAN_SOURCES.translationName}. Transliteration is a reading aid and should
+        not replace learning pronunciation with a qualified Qur’an teacher.
       </div>
     </div>
   )

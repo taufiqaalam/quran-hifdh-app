@@ -1,0 +1,453 @@
+.dashboard {
+  display: grid;
+  gap: 34px;
+}
+
+.welcome {
+  position: relative;
+  min-height: 108px;
+  padding: 10px 4px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+}
+
+.welcome h1,
+.statsSection h2,
+.library h2 {
+  margin: 0;
+  letter-spacing: -0.035em;
+}
+
+.welcome h1 {
+  max-width: 720px;
+  color: var(--foreground);
+  font-size: clamp(31px, 4vw, 47px);
+  line-height: 1.1;
+}
+
+.eyebrow {
+  margin: 0 0 8px;
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.welcome .eyebrow {
+  color: var(--primary);
+}
+
+.intro {
+  max-width: 610px;
+  margin: 13px 0 0;
+  color: var(--text-dim);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.bismillah {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 15px 22px;
+  color: #a97c25;
+  background: rgba(255, 255, 255, 0.64);
+  border: 1px solid rgba(212, 169, 66, 0.22);
+  border-radius: 22px 22px 14px 14px;
+  box-shadow: var(--shadow-card);
+  font-size: clamp(23px, 2.7vw, 34px);
+  line-height: 1.9;
+  white-space: nowrap;
+}
+
+.noorSpotlight {
+  min-height: 410px;
+}
+
+.dailyPlan,
+.statsSection,
+.library {
+  display: grid;
+  gap: 20px;
+}
+
+.dailyPlan {
+  margin-top: 2px;
+}
+
+.learningColumn {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(280px, 0.75fr);
+  gap: 18px;
+}
+
+.learningColumn > :global(*) {
+  height: 100%;
+  margin-bottom: 0 !important;
+  border-radius: 22px !important;
+}
+
+.sectionHeading,
+.libraryHeading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.sectionHeading h2,
+.libraryHeading h2 {
+  font-size: clamp(25px, 3vw, 34px);
+}
+
+.sectionHeading > a {
+  color: var(--primary);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.sectionIntro {
+  max-width: 390px;
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 1.65;
+  text-align: right;
+}
+
+.statGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.metricCard {
+  position: relative;
+  min-height: 138px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 19px;
+  box-shadow: var(--shadow-card);
+}
+
+.metricCard::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 72px;
+  height: 72px;
+  border-radius: 0 0 0 72px;
+  opacity: 0.12;
+  background: currentColor;
+}
+
+.metricCard > span,
+.metricCard > small {
+  color: var(--text-dim);
+}
+
+.metricCard > span {
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.metricCard > strong {
+  margin-top: 13px;
+  font-size: 29px;
+  letter-spacing: -0.035em;
+}
+
+.metricCard > small {
+  margin-top: auto;
+  font-size: 10px;
+}
+
+.gold { color: #a77722; }
+.green { color: var(--primary); }
+.rose { color: #ad5b59; }
+.blue { color: #466b85; }
+
+.overallProgress {
+  padding: 18px 20px;
+  display: grid;
+  grid-template-columns: minmax(190px, 0.35fr) 1fr;
+  gap: 24px;
+  align-items: center;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+
+.overallProgress > div:first-child {
+  display: grid;
+  gap: 4px;
+}
+
+.overallProgress span,
+.overallProgress strong {
+  font-size: 12px;
+}
+
+.overallProgress span {
+  color: var(--text-dim);
+}
+
+.progressTrack {
+  height: 9px;
+  overflow: hidden;
+  background: var(--primary-light);
+  border-radius: 999px;
+}
+
+.progressTrack span {
+  height: 100%;
+  display: block;
+  background: linear-gradient(90deg, #b9944d, var(--primary));
+  border-radius: inherit;
+}
+
+.library {
+  padding-top: 8px;
+}
+
+.libraryHeading > div > p:last-child {
+  margin: 8px 0 0;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.searchBox {
+  width: min(100%, 310px);
+  height: 44px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+}
+
+.searchBox span {
+  color: var(--text-muted);
+  font-size: 21px;
+}
+
+.searchBox input {
+  width: 100%;
+  color: var(--foreground);
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  font-size: 13px;
+}
+
+.surahGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.surahCard {
+  min-height: 106px;
+  padding: 17px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 13px;
+  align-items: center;
+  color: var(--foreground);
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 17px;
+  text-decoration: none;
+  box-shadow: 0 5px 18px rgba(31, 27, 20, 0.035);
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.surahCard:hover {
+  transform: translateY(-2px);
+  border-color: rgba(24, 23, 19, 0.32);
+  box-shadow: var(--shadow-soft);
+}
+
+.surahNumber {
+  width: 35px;
+  height: 35px;
+  display: grid;
+  place-items: center;
+  color: var(--primary);
+  background: var(--primary-light);
+  border-radius: 11px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.surahNames {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.surahNames strong {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.surahNames small {
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.surahArabic {
+  max-width: 118px;
+  color: var(--secondary);
+  font-size: 19px;
+  text-align: right;
+}
+
+.sourceNote {
+  padding: 14px 16px;
+  display: flex;
+  gap: 10px;
+  color: var(--text-dim);
+  background: rgba(198, 161, 91, 0.08);
+  border: 1px solid rgba(198, 161, 91, 0.2);
+  border-radius: 14px;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.sourceNote p {
+  margin: 0;
+}
+
+.sourceNote a {
+  color: var(--primary);
+}
+
+.emptySearch {
+  padding: 36px;
+  color: var(--text-dim);
+  text-align: center;
+  background: var(--card-bg);
+  border: 1px dashed var(--border);
+  border-radius: 16px;
+}
+
+.loadingShell {
+  display: grid;
+  gap: 24px;
+}
+
+.loadingHero,
+.loadingGrid span {
+  background: linear-gradient(100deg, var(--card-bg), var(--hover), var(--card-bg));
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite linear;
+}
+
+.loadingHero {
+  height: 190px;
+  border-radius: 28px;
+}
+
+.loadingGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.loadingGrid span {
+  height: 150px;
+  border-radius: 18px;
+}
+
+@keyframes shimmer {
+  to { background-position: -200% 0; }
+}
+
+@media (max-width: 980px) {
+  .welcome {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .bismillah {
+    align-self: flex-end;
+  }
+
+  .statGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .surahGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .dashboard {
+    gap: 32px;
+  }
+
+  .welcome {
+    min-height: 0;
+    padding: 8px 0 4px;
+  }
+
+  .bismillah {
+    max-width: 100%;
+    font-size: 24px;
+    white-space: normal;
+  }
+
+  .learningColumn,
+  .statGrid,
+  .surahGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .sectionHeading,
+  .libraryHeading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .sectionIntro {
+    max-width: none;
+    text-align: left;
+  }
+
+  .noorSpotlight {
+    min-height: 0;
+  }
+
+  .searchBox {
+    width: 100%;
+  }
+
+  .overallProgress {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .metricCard {
+    min-height: 124px;
+  }
+}

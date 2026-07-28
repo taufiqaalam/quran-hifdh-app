@@ -1,16 +1,26 @@
 /**
- * quran-data.ts — Complete Quran data source
- * 
- * Loads all 114 surahs and 6236 ayat from public/quran.json.
- * Fetched once and cached in memory.
+ * Complete Quran data source.
+ *
+ * Arabic fallback: Al Quran Cloud `quran-uthmani`
+ * Display script: Quran.Foundation `text_indopak`
+ * Transliteration: Al Quran Cloud `en.transliteration`
+ * English meaning: Al Quran Cloud `en.sahih` (Saheeh International)
+ *
+ * The generated files are aligned and validated by
+ * scripts/enrich-quran-data.mjs. Quranic Arabic is never generated or
+ * modified by the application.
  */
+
+import metadataPayload from '@/public/quran/meta.json'
 
 export interface Ayah {
   id: number
   surahId: number
   ayahNumber: number
   textAr: string
+  textIndopak: string
   textEn: string
+  textTransliteration: string
   juz: number
   page: number
 }
@@ -30,51 +40,52 @@ export interface Surah extends SurahMeta {
   ayat: Ayah[]
 }
 
-let cachedData: { surahs: Surah[] } | null = null
+export const QURAN_SOURCES = {
+  provider: 'Quran.Foundation',
+  providerUrl: 'https://api-docs.quran.com/docs/tutorials/fonts/font-rendering/',
+  arabicEdition: 'Indo-Pak Nastaleeq',
+  arabicField: 'text_indopak',
+  fallbackArabicProvider: 'Al Quran Cloud',
+  fallbackArabicEdition: 'quran-uthmani',
+  transliterationEdition: 'en.transliteration',
+  translationEdition: 'en.sahih',
+  translationName: 'Saheeh International',
+} as const
 
-export async function loadQuranData(): Promise<Surah[]> {
-  if (cachedData) return cachedData.surahs
-
-  const res = await fetch('/quran.json')
-  const json = await res.json()
-  const rawSurahs = json.data?.surahs || json
-
-  const surahs: Surah[] = rawSurahs.map((s: any) => ({
-    id: s.number || s.index || s.number,
-    nameAr: s.name || s.titleAr || '',
-    nameEn: s.englishName || s.title || '',
-    nameTrans: s.englishNameTranslation || '',
-    revelationType: s.revelationType === 'Meccan' ? 'Meccan' : 'Medinan',
-    ayahCount: s.numberOfAyahs || s.ayahCount || s.count || s.ayahs?.length || 0,
-    pageStart: s.page || s.pages?.[0] || 1,
-    pageEnd: s.page || s.pages?.[1] || 1,
-    ayat: (s.ayahs || []).map((a: any, i: number) => ({
-      id: a.number || i + 1,
-      surahId: s.number || s.index || s.number,
-      ayahNumber: a.numberInSurah || a.index || i + 1,
-      textAr: a.text || '',
-      textEn: a.textEn || a.translation || '',
-      juz: a.juz || 1,
-      page: a.page || s.page || 1,
-    })),
-  }))
-
-  cachedData = { surahs }
-  return surahs
-}
+const cachedSurahs = new Map<number, Surah>()
 
 export async function getAllSurahs(): Promise<SurahMeta[]> {
-  const surahs = await loadQuranData()
-  return surahs.map(({ ayat, ...meta }) => meta)
+  return metadataPayload.surahs as SurahMeta[]
 }
 
 export async function getSurah(id: number): Promise<Surah | null> {
-  const surahs = await loadQuranData()
-  return surahs.find(s => s.id === id) || null
+  if (!Number.isInteger(id) || id < 1 || id > 114) return null
+
+  const cached = cachedSurahs.get(id)
+  if (cached) return cached
+
+  const response = await fetch(`/quran/surahs/${id}.json`)
+  if (response.status === 404) return null
+  if (!response.ok) {
+    throw new Error(`Unable to load Surah ${id} (${response.status})`)
+  }
+
+  const surah = await response.json() as Surah
+  cachedSurahs.set(id, surah)
+  return surah
 }
 
-export async function getAyah(surahId: number, ayahNumber: number): Promise<Ayah | null> {
+export async function getAyah(
+  surahId: number,
+  ayahNumber: number,
+): Promise<Ayah | null> {
   const surah = await getSurah(surahId)
   if (!surah) return null
-  return surah.ayat.find(a => a.ayahNumber === ayahNumber) || null
+  return surah.ayat.find(ayah => ayah.ayahNumber === ayahNumber) ?? null
+}
+
+export async function loadQuranData(): Promise<Surah[]> {
+  const metadata = await getAllSurahs()
+  const surahs = await Promise.all(metadata.map(surah => getSurah(surah.id)))
+  return surahs.filter((surah): surah is Surah => surah !== null)
 }

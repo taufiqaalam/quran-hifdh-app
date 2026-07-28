@@ -101,7 +101,7 @@ export default function AccountPage() {
   return (
     <div style={{ maxWidth: 560, margin: '0 auto' }}>
       <Link href="/" style={{ color: 'var(--primary)', textDecoration: 'none', fontSize: 14, display: 'block', marginBottom: 16 }}>← Back to Dashboard</Link>
-      <h1 style={{ fontSize: 24, fontWeight: 800, marginBottom: 24 }}>⚙ Account Settings</h1>
+      <h1 style={{ fontSize: 30, fontWeight: 700, marginBottom: 24 }}>Account settings</h1>
 
       {/* Profile */}
       <div style={{ background: 'var(--card-bg)', borderRadius: 12, padding: 24, border: '1px solid var(--border)', marginBottom: 20 }}>
@@ -134,7 +134,7 @@ export default function AccountPage() {
 
       {/* Data */}
       <div style={{ background: 'var(--card-bg)', borderRadius: 12, padding: 24, border: '1px solid var(--border)', marginBottom: 20 }}>
-        <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 16 }}>📦 Data</h2>
+        <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 16 }}>Your data</h2>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button onClick={handleExport} style={{
             background: 'var(--card-bg)', border: '1px solid var(--border)',

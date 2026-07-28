@@ -1,13 +1,14 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { getLesson, updateLessonItem, updateLesson, todayDateString, saveLesson } from '@/lib/lesson/store'
 import { generateDailyLesson } from '@/lib/lesson/generator'
-import { getAyah, getAllSurahs, type SurahMeta, type Ayah } from '@/lib/quran-data'
+import { getAyah, type Ayah } from '@/lib/quran-data'
 import { saveAyahProgress, addSession } from '@/lib/store'
 import type { DailyLesson, LessonStep, LessonItem } from '@/lib/lesson/types'
 import { getStepLabel } from '@/lib/lesson/types'
 import Link from 'next/link'
+import { ArrowRight, CheckCircle2, Mic, Square, Trophy, XCircle } from 'lucide-react'
 
 export default function GuidedSession() {
   const [lesson, setLesson] = useState<DailyLesson | null>(null)
@@ -23,37 +24,39 @@ export default function GuidedSession() {
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null)
   const [audioUrl, setAudioUrl] = useState<string | null>(null)
   const [sessionComplete, setSessionComplete] = useState(false)
-  const [startedAt] = useState(Date.now())
+  const [startedAt] = useState(() => Date.now())
+  const [sessionDuration, setSessionDuration] = useState(0)
   const mediaRecorder = useRef<MediaRecorder | null>(null)
   const chunks = useRef<Blob[]>([])
-  const [surahs, setSurahs] = useState<SurahMeta[]>([])
 
   useEffect(() => {
-    getAllSurahs().then(setSurahs)
-    const l = getLesson(todayDateString())
-    if (!l || l.items.length === 0) {
-      const fresh = generateDailyLesson({ forceRegenerate: true })
-      setLesson(fresh)
-      // Mark as in-progress
-      const updated = { ...fresh, status: 'in-progress' as const, startedAt: new Date().toISOString() }
+    const frame = requestAnimationFrame(() => {
+      const storedLesson = getLesson(todayDateString())
+      const baseLesson = !storedLesson || storedLesson.items.length === 0
+        ? generateDailyLesson({ forceRegenerate: true })
+        : storedLesson
+      const updated = {
+        ...baseLesson,
+        status: 'in-progress' as const,
+        startedAt: baseLesson.startedAt || new Date().toISOString(),
+      }
       saveLesson(updated)
       setLesson(updated)
-    } else {
-      const updated = { ...l, status: 'in-progress' as const, startedAt: l.startedAt || new Date().toISOString() }
-      saveLesson(updated)
-      setLesson(updated)
-    }
+    })
+    return () => cancelAnimationFrame(frame)
   }, [])
 
   const currentItems: LessonItem[] = lesson?.items.filter(i => i.type === currentStep || (currentStep === 'new' && i.type === 'new') || (currentStep === 'final-test' && i.type === 'final-test')) ?? []
   const currentItem = currentItems[currentItemIdx] || null
+  const currentSurahId = currentItem?.surahId
+  const currentAyahNumber = currentItem?.ayahNumber
 
   // Load current ayah text
   useEffect(() => {
-    if (currentItem) {
-      getAyah(currentItem.surahId, currentItem.ayahNumber).then(setAyah)
+    if (currentSurahId && currentAyahNumber) {
+      getAyah(currentSurahId, currentAyahNumber).then(setAyah)
     }
-  }, [currentItem?.surahId, currentItem?.ayahNumber])
+  }, [currentSurahId, currentAyahNumber])
 
   // Find next step
   function findNextStep(fromKey: LessonStep['key']): LessonStep['key'] {
@@ -185,14 +188,13 @@ export default function GuidedSession() {
   function finishSession() {
     if (!lesson) return
     const completed = lesson.items.filter(i => i.status === 'completed').length
-    const total = lesson.items.length
     const accuracies = lesson.items.filter(i => i.accuracy !== null).map(i => i.accuracy!)
     const avgAcc = accuracies.length > 0 ? Math.round(accuracies.reduce((s, a) => s + a, 0) / accuracies.length) : 0
-    const duration = Math.round((Date.now() - startedAt) / 60000)
+    const duration = Math.max(1, Math.round((Date.now() - startedAt) / 60000))
 
     addSession({
       date: new Date().toISOString(),
-      durationMinutes: Math.max(1, duration),
+      durationMinutes: duration,
       ayatReviewed: completed,
       avgAccuracy: avgAcc,
     })
@@ -203,6 +205,7 @@ export default function GuidedSession() {
       averageAccuracy: avgAcc,
     })
 
+    setSessionDuration(duration)
     setSessionComplete(true)
     setLesson(l => l ? { ...l, status: 'completed', averageAccuracy: avgAcc } : null)
   }
@@ -213,21 +216,20 @@ export default function GuidedSession() {
 
   if (sessionComplete) {
     const completed = lesson.items.filter(i => i.status === 'completed').length
-    const duration = Math.max(1, Math.round((Date.now() - startedAt) / 60000))
     const accuracies = lesson.items.filter(i => i.accuracy !== null).map(i => i.accuracy!)
     const avgAcc = accuracies.length > 0 ? Math.round(accuracies.reduce((s, a) => s + a, 0) / accuracies.length) : 0
 
     return (
       <div style={{ textAlign: 'center', padding: 40 }}>
-        <div style={{ fontSize: 48, marginBottom: 16 }}>🎉</div>
+        <Trophy size={46} color="var(--accent)" style={{ marginBottom: 16 }} aria-hidden="true" />
         <h1 style={{ fontSize: 24, fontWeight: 800, marginBottom: 8 }}>Lesson Complete!</h1>
         <p style={{ color: 'var(--text-dim)', fontSize: 14, marginBottom: 20 }}>
-          You completed {completed} of {lesson.items.length} items in {duration} minutes.
+          You completed {completed} of {lesson.items.length} items in {sessionDuration} minutes.
         </p>
         <div style={{ background: 'var(--card-bg)', borderRadius: 12, padding: 20, border: '1px solid var(--border)', maxWidth: 400, margin: '0 auto 20px' }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
             <div><div style={{ fontSize: 11, color: 'var(--text-dim)' }}>Items Done</div><div style={{ fontSize: 20, fontWeight: 800 }}>{completed}</div></div>
-            <div><div style={{ fontSize: 11, color: 'var(--text-dim)' }}>Duration</div><div style={{ fontSize: 20, fontWeight: 800 }}>{duration} min</div></div>
+            <div><div style={{ fontSize: 11, color: 'var(--text-dim)' }}>Duration</div><div style={{ fontSize: 20, fontWeight: 800 }}>{sessionDuration} min</div></div>
             <div><div style={{ fontSize: 11, color: 'var(--text-dim)' }}>Avg Accuracy</div><div style={{ fontSize: 20, fontWeight: 800, color: avgAcc >= 80 ? 'var(--success)' : avgAcc >= 50 ? 'var(--warning)' : 'var(--danger)' }}>{avgAcc}%</div></div>
             <div><div style={{ fontSize: 11, color: 'var(--text-dim)' }}>Tomorrow</div><div style={{ fontSize: 20, fontWeight: 800, color: 'var(--primary)' }}>Review + New</div></div>
           </div>
@@ -239,8 +241,6 @@ export default function GuidedSession() {
       </div>
     )
   }
-
-  const currentKey = currentItem ? `${currentItem.surahId}:${currentItem.ayahNumber}` : 'none'
 
   return (
     <div>
@@ -274,23 +274,28 @@ export default function GuidedSession() {
       {/* Ayah text */}
       {ayah && (
         <div style={{ background: 'var(--card-bg)', borderRadius: 12, padding: 24, border: '1px solid var(--border)', marginBottom: 20, textAlign: 'center' }}>
-          <div className="quran-text" style={{ fontSize: 28, marginBottom: 8, direction: 'rtl' }}>{ayah.textAr}</div>
+          <div className="quran-text" style={{ fontSize: 28, marginBottom: 8, direction: 'rtl' }}>{ayah.textIndopak}</div>
           <div style={{ fontSize: 14, color: 'var(--text-dim)' }}>{ayah.textEn}</div>
         </div>
       )}
 
       {/* Recorder */}
-      <div style={{ textAlign: 'center', marginBottom: 16 }}>
-        <button onClick={recording ? stopRecording : startRecording} style={{
-          width: 72, height: 72, borderRadius: '50%', border: '3px solid',
-          borderColor: recording ? '#ef4444' : '#059669',
-          background: recording ? '#fef2f2' : '#d1fae5',
-          fontSize: 28, cursor: 'pointer', transition: 'all 0.2s',
-        }}>
-          {recording ? '⏹' : '🎤'}
+      <div className="guided-recorder">
+        <span className="guided-recorder-label">Guided recitation</span>
+        <button
+          className={`guided-mic-button ${recording ? 'is-recording' : ''}`}
+          onClick={recording ? stopRecording : startRecording}
+          aria-label={recording ? 'Stop recording' : 'Start recording'}
+        >
+          {recording ? (
+            <Square aria-hidden="true" />
+          ) : (
+            <Mic aria-hidden="true" />
+          )}
         </button>
-        <p style={{ fontSize: 12, color: 'var(--text-dim)', marginTop: 6 }}>
-          {recording ? 'Tap to stop' : 'Recite this ayah'}
+        <strong>{recording ? 'Recording now' : 'Recite this āyah'}</strong>
+        <p>
+          {recording ? 'Tap once more when you are finished.' : 'Begin when you feel ready.'}
         </p>
       </div>
 
@@ -304,19 +309,18 @@ export default function GuidedSession() {
       {/* Transcribe */}
       {audioBlob && !recitedText && (
         <div style={{ textAlign: 'center', marginBottom: 12 }}>
-          <button onClick={handleTranscribe} disabled={transcribing} style={{
-            background: '#059669', color: 'white', padding: '10px 28px',
-            borderRadius: 8, border: 'none', fontSize: 14, fontWeight: 600, cursor: 'pointer',
-          }}>
-            {transcribing ? '⏳ Transcribing...' : '📝 Transcribe'}
+          <button className="guided-primary-action" onClick={handleTranscribe} disabled={transcribing}>
+            {transcribing ? 'Creating transcript…' : 'Transcribe recitation'}
           </button>
         </div>
       )}
 
       {/* Recited text */}
       {recitedText && (
-        <div style={{ background: '#f0fdf4', borderRadius: 12, padding: 16, border: '1px solid #bbf7d0', marginBottom: 12 }}>
-          <div style={{ fontSize: 11, color: '#16a34a', fontWeight: 600, marginBottom: 4 }}>✅ You recited:</div>
+        <div style={{ background: 'var(--accent-soft)', borderRadius: 12, padding: 16, border: '1px solid var(--border)', marginBottom: 12 }}>
+          <div style={{ fontSize: 11, color: 'var(--success)', fontWeight: 600, marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
+            <CheckCircle2 size={14} aria-hidden="true" /> You recited:
+          </div>
           <div className="quran-text" style={{ fontSize: 20, direction: 'rtl', textAlign: 'right' }}>{recitedText}</div>
         </div>
       )}
@@ -324,11 +328,8 @@ export default function GuidedSession() {
       {/* Verify */}
       {recitedText && !feedback && (
         <div style={{ textAlign: 'center', marginBottom: 12 }}>
-          <button onClick={handleVerify} disabled={verifying} style={{
-            background: '#1e3a5f', color: 'white', padding: '10px 28px',
-            borderRadius: 8, border: 'none', fontSize: 14, fontWeight: 600, cursor: 'pointer',
-          }}>
-            {verifying ? '⏳ Checking...' : '✅ Check Accuracy'}
+          <button className="guided-primary-action guided-gold-action" onClick={handleVerify} disabled={verifying}>
+            {verifying ? 'Comparing words…' : 'Check textual accuracy'}
           </button>
         </div>
       )}
@@ -336,7 +337,7 @@ export default function GuidedSession() {
       {/* Error */}
       {error && (
         <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8, padding: 10, color: '#dc2626', fontSize: 13, marginBottom: 12 }}>
-          ❌ {error}
+          <XCircle size={15} aria-hidden="true" /> {error}
         </div>
       )}
 
@@ -347,7 +348,7 @@ export default function GuidedSession() {
             Accuracy: <span style={{ color: feedback.accuracy >= 80 ? 'var(--success)' : feedback.accuracy >= 50 ? 'var(--warning)' : 'var(--danger)' }}>{feedback.accuracy}%</span>
           </div>
           <div style={{ height: 8, background: '#e5e7eb', borderRadius: 4, overflow: 'hidden', marginBottom: 12 }}>
-            <div style={{ height: '100%', width: `${feedback.accuracy}%`, background: feedback.accuracy >= 80 ? '#22c55e' : feedback.accuracy >= 50 ? '#eab308' : '#ef4444', borderRadius: 4, transition: 'width 0.5s' }} />
+            <div style={{ height: '100%', width: `${feedback.accuracy}%`, background: feedback.accuracy >= 80 ? 'var(--accent)' : feedback.accuracy >= 50 ? 'var(--warning)' : 'var(--danger)', borderRadius: 4, transition: 'width 0.5s' }} />
           </div>
           <p style={{ fontSize: 13, color: feedback.accuracy >= 80 ? 'var(--success)' : 'var(--text-dim)', marginBottom: 12 }}>
             {feedback.accuracy >= 90 ? 'Excellent! Moving on.' : feedback.accuracy >= 80 ? 'Good. One more try recommended.' : feedback.accuracy >= 70 ? 'Nearly there. Try again.' : 'Let us try this ayah again.'}
@@ -356,7 +357,8 @@ export default function GuidedSession() {
             background: 'var(--primary)', color: 'white', padding: '8px 24px',
             borderRadius: 6, border: 'none', fontSize: 14, fontWeight: 600, cursor: 'pointer',
           }}>
-            {currentItemIdx < currentItems.length - 1 ? '➡️ Next Ayah' : `➡️ ${findNextStep(currentStep) !== 'summary' ? `Go to ${getStepLabel(findNextStep(currentStep))}` : 'Finish Lesson'}`}
+            <ArrowRight size={16} aria-hidden="true" />
+            {currentItemIdx < currentItems.length - 1 ? 'Next Ayah' : `${findNextStep(currentStep) !== 'summary' ? `Go to ${getStepLabel(findNextStep(currentStep))}` : 'Finish Lesson'}`}
           </button>
         </div>
       )}

@@ -6,6 +6,7 @@ import { getGoal } from '@/lib/lesson/goal'
 import { getScopeLabel } from '@/lib/lesson/types'
 import type { DailyLesson } from '@/lib/lesson/types'
 import Link from 'next/link'
+import styles from '@/components/dashboard/home-cards.module.css'
 
 interface TodaysLessonCardProps {
   onStartLesson?: () => void
@@ -16,9 +17,11 @@ export default function TodaysLessonCard({ onStartLesson }: TodaysLessonCardProp
   const [goal, setGoal] = useState(getGoal())
 
   useEffect(() => {
-    const l = getOrCreateTodayLesson()
-    setLesson(l)
-    setGoal(getGoal())
+    const frame = requestAnimationFrame(() => {
+      setLesson(getOrCreateTodayLesson())
+      setGoal(getGoal())
+    })
+    return () => cancelAnimationFrame(frame)
   }, [])
 
   if (!lesson) return null
@@ -31,72 +34,62 @@ export default function TodaysLessonCard({ onStartLesson }: TodaysLessonCardProp
 
   if (lesson.status === 'missed') {
     return (
-      <div style={{
-        background: 'var(--card-bg)', borderRadius: 12, border: '1px solid var(--border)',
-        padding: 20, marginBottom: 24,
-      }}>
-        <div style={{ fontSize: 13, color: 'var(--text-dim)', marginBottom: 4 }}>📅 Today's Lesson</div>
-        <p style={{ fontSize: 14, color: 'var(--text-dim)', margin: 0 }}>
+      <article className={styles.restCard}>
+        <span className={styles.eyebrow}>Today&apos;s lesson</span>
+        <strong>A gentle pause in your plan</strong>
+        <p>
           {goal.studyDays.length < 7
             ? 'No lesson scheduled today — it is a rest day.'
             : 'No lesson scheduled for today.'}
         </p>
-      </div>
+      </article>
     )
   }
 
   return (
-    <div style={{
-      background: 'linear-gradient(135deg, var(--primary), var(--secondary))',
-      borderRadius: 12, padding: 20, color: 'white', marginBottom: 24,
-    }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
+    <article className={styles.lessonCard}>
+      <div className={styles.cardTop}>
         <div>
-          <div style={{ fontSize: 12, opacity: 0.8, marginBottom: 2 }}>📅 Today's Lesson</div>
-          <div style={{ fontSize: 20, fontWeight: 800 }}>{getScopeLabel(goal.scope)}</div>
+          <span className={styles.eyebrow}>Today&apos;s lesson</span>
+          <strong className={styles.lessonTitle}>{getScopeLabel(goal.scope)}</strong>
         </div>
-        <div style={{ fontSize: 28, opacity: 0.9 }}>📖</div>
+        <span className={styles.bookMark} aria-hidden="true">اقرأ</span>
       </div>
 
-      <div style={{ display: 'flex', gap: 16, marginBottom: 12, fontSize: 13 }}>
-        <div><strong>{reviewCount}</strong> review</div>
-        <div><strong>{newCount}</strong> new</div>
-        <div><strong>~{lesson.estimatedMinutes} min</strong></div>
+      <div className={styles.lessonMeta}>
+        <span><strong>{reviewCount}</strong> review</span>
+        <span><strong>{newCount}</strong> new āyah</span>
+        <span><strong>~{lesson.estimatedMinutes} min</strong></span>
       </div>
 
-      {/* Progress bar */}
       {totalItems > 0 && (
-        <div style={{ marginBottom: 12 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, opacity: 0.8, marginBottom: 4 }}>
+        <div className={styles.lessonProgress}>
+          <div className={styles.progressLabel}>
             <span>Lesson progress</span>
             <span>{completedCount}/{totalItems}</span>
           </div>
-          <div style={{ height: 6, background: 'rgba(255,255,255,0.2)', borderRadius: 3, overflow: 'hidden' }}>
-            <div style={{ height: '100%', width: `${progressPercent}%`, background: 'white', borderRadius: 3, transition: 'width 0.5s' }} />
+          <div className={styles.progressTrack}>
+            <span style={{ width: `${progressPercent}%` }} />
           </div>
         </div>
       )}
 
-      {/* Teacher note */}
       {lesson.notes && (
-        <p style={{ fontSize: 12, opacity: 0.85, marginBottom: 12, fontStyle: 'italic' }}>{lesson.notes}</p>
+        <p className={styles.lessonNote}>{lesson.notes}</p>
       )}
 
-      {/* Actions */}
-      <div style={{ display: 'flex', gap: 8 }}>
-        <Link href="/lesson" style={{
-          background: 'white', color: 'var(--primary)', padding: '8px 20px',
-          borderRadius: 6, textDecoration: 'none', fontSize: 13, fontWeight: 700, display: 'inline-block',
-        }}>
-          🎯 Start Lesson
+      <div className={styles.actions}>
+        <Link
+          href="/lesson"
+          className={styles.primaryAction}
+          onClick={onStartLesson}
+        >
+          Begin today&apos;s lesson
         </Link>
-        <Link href="/lesson/settings" style={{
-          background: 'rgba(255,255,255,0.15)', color: 'white', padding: '8px 14px',
-          borderRadius: 6, textDecoration: 'none', fontSize: 13, display: 'inline-block',
-        }}>
-          Adjust
+        <Link href="/lesson/settings" className={styles.secondaryAction}>
+          Adjust plan
         </Link>
       </div>
-    </div>
+    </article>
   )
 }

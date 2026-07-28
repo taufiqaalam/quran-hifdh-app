@@ -1,0 +1,65 @@
+# Architecture
+
+## Overview
+
+Quran Hifdh is a Next.js App Router application. Pages are rendered from `app/`,
+shared experiences live in `components/`, and product logic is separated into
+feature folders under `lib/`.
+
+## Main application areas
+
+| Area | Location | Responsibility |
+| --- | --- | --- |
+| Dashboard | `app/page.tsx`, `components/dashboard/` | Daily priorities, progress and sūrah library |
+| Recitation | `app/recite/` | Selection, recording, automatic checking and concise results |
+| Qur’an reader | `app/surah/[id]/` | Arabic, transliteration, meaning and reciter audio |
+| Daily lesson | `app/lesson/`, `components/lesson/` | Guided lesson sequence |
+| Review | `app/review/`, `lib/review/` | Spaced-repetition queue and recall history |
+| Noor | `components/teacher/`, `lib/teacher/` | Contextual companion state and guidance |
+| Accounts | `app/auth/`, `app/account/`, `lib/supabase/` | Anonymous and cloud account flows |
+| Family/madrasah | `app/family/`, `app/madrasah/` | Multi-profile and institutional prototypes |
+
+## Recitation data flow
+
+1. The user selects one or more verified āyāt.
+2. The browser records audio with `MediaRecorder`.
+3. `/api/transcribe` sends audio to the configured transcription service.
+4. `/api/verify` normalises Arabic orthography and aligns the transcript with
+   canonical text.
+5. The endpoint returns textual accuracy, the first relevant mismatches and the
+   affected āyah numbers.
+6. The page shows one compact review focus and saves progress locally or through
+   the configured account layer.
+
+The comparison intentionally caps visible mismatches. A long or incomplete
+whole-sūrah attempt must never produce thousands of result cards.
+
+## Qur’an integrity
+
+- Qur’an Arabic is loaded only from `public/quran`.
+- Indo-Pak text is used for display.
+- Canonical Uthmani text is used for textual comparison.
+- Language models may phrase guidance but must not create or alter Qur’anic text.
+- Tajwīd and pronunciation are outside the current text-only comparison scope.
+
+## Persistence
+
+Anonymous usage stores learning state in the browser. Supabase is optional and
+provides authenticated cloud persistence when configured. Server credentials
+must never be exposed through `NEXT_PUBLIC_` variables.
+
+## Design system
+
+The shared design tokens are defined in `app/globals.css`. The primary visual
+language uses black, warm gold and white, with red reserved for corrective
+states. Product icons use Lucide React rather than emoji or inconsistent
+hand-drawn controls.
+
+## Adding a feature
+
+1. Put route-level UI in `app/<feature>`.
+2. Put reusable UI in `components/<feature>`.
+3. Put deterministic business logic in `lib/<feature>`.
+4. Keep Qur’an references as `{ surahId, ayahNumber }`.
+5. Add accessible labels to interactive controls.
+6. Run lint and the production build before committing.

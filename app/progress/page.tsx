@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react'
 import { getAyahProgress, getStats, getStreak, exportCSV } from '@/lib/store'
-import VirtualTeacher from '@/components/teacher/VirtualTeacher'
 import Link from 'next/link'
 
 interface ProgressItem {
@@ -37,18 +36,8 @@ export default function ProgressPage() {
 
   return (
     <div>
-      <VirtualTeacher
-        state={needReview > 0 ? 'needs_practice' : stats.total > 0 ? 'ready_to_begin' : 'welcome'}
-        contextOverride={{
-          streak,
-          weakAyahCount: needReview,
-          totalMemorised: stats.memorised,
-          averageAccuracy: stats.averageAccuracy,
-        }}
-      />
-
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
-        <h1 style={{ fontSize: 24, fontWeight: 800 }}>📊 Progress</h1>
+        <h1 style={{ fontSize: 30, fontWeight: 700 }}>Your progress</h1>
         {progress.length > 0 && (
           <button onClick={() => {
             const csv = exportCSV()
@@ -76,7 +65,7 @@ export default function ProgressPage() {
 
       {weakAyat.length > 0 && (
         <div style={{ background: 'var(--danger-bg)', border: '1px solid var(--danger)', borderRadius: 12, padding: 20, marginBottom: 24 }}>
-          <h2 style={{ fontSize: 16, fontWeight: 700, color: 'var(--danger)', marginBottom: 12 }}>📋 Need Review ({needReview})</h2>
+          <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--danger)', marginBottom: 12 }}>Needs review ({needReview})</h2>
           {weakAyat.slice(0, 15).map((item, i) => (
             <div key={i} style={{ fontSize: 13, display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--danger)', color: 'var(--foreground)' }}>
               <span>Surah {item.surahId}, Ayah {item.ayahNumber}</span>
@@ -86,7 +75,7 @@ export default function ProgressPage() {
             </div>
           ))}
           <Link href="/recite" style={{ display: 'inline-block', marginTop: 12, background: 'var(--danger)', color: 'white', padding: '8px 20px', borderRadius: 6, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
-            🎤 Practice These
+            Practise these āyāt
           </Link>
         </div>
       )}
