@@ -1,9 +1,11 @@
-# Quran Hifdh
+# AyahNest
 
-A Qur’an memorisation and revision companion built with Next.js. The application
-combines clear Indo-Pak Qur’an text, reciter audio, guided recording, Arabic
-transcription, textual comparison, progress tracking and a page-aware virtual
-companion called Noor.
+**Listen. Recite. Remember.**
+
+A focused Qur’an recitation companion built with Next.js. AyahNest combines
+clear Indo-Pak Qur’an text, transliteration, English meaning, trusted reciter
+audio, guided recording, Arabic transcription, textual comparison and a
+page-aware companion called Noor.
 
 > The automated result compares transcribed words with canonical Qur’an text.
 > It does not assess tajwīd, makhārij or pronunciation and does not replace a
@@ -17,11 +19,12 @@ companion called Noor.
 - Record once and receive the transcript and textual result automatically.
 - See a concise review focus showing the affected āyah and relevant words.
 - Follow Noor’s contextual guidance throughout the application.
-- Build daily lessons with warm-up, revision, new memorisation and recall checks.
-- Schedule revision using spaced repetition.
-- Track memorisation status, accuracy, sessions and study streaks.
-- Use teacher-style tests, insights, family tools and madrasah prototypes.
-- Continue anonymously with device-local progress or configure cloud accounts.
+- Use Family, Madrasah, Account and Plans & billing from one **My space** menu.
+- Continue anonymously or configure a cloud account.
+
+Advanced lesson, review, test, progress, insight and similar-āyāt modules are
+preserved behind release flags for future development. See
+[`docs/FUTURE_FEATURES.md`](docs/FUTURE_FEATURES.md).
 
 ## Technology
 
@@ -93,7 +96,7 @@ Never commit `.env.local`, service-role keys, Stripe secrets or API keys.
 6. Review the score, affected āyah and a small set of words to practise.
 7. Retry or continue.
 
-For the complete product guide, open `/how-it-works` in the application.
+For the complete, simplified product guide, open `/how-it-works` in the application.
 
 ## Audio and microphone troubleshooting
 
@@ -123,7 +126,7 @@ npm run start
 ## Project structure
 
 ```text
-app/                    Pages and server routes
+app/                    Pages, release gates and server routes
 components/             Reusable product components
 lib/                    Qur’an data, lesson, review and account logic
 public/quran/            Versioned Qur’an datasets and fonts
@@ -136,6 +139,7 @@ docs/                    Architecture and deployment documentation
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
+- [Current release and future feature flags](docs/FUTURE_FEATURES.md)
 - [Deployment](docs/DEPLOYMENT.md)
 - [Testing and release checks](docs/TESTING.md)
 - [Supabase setup](SETUP_SUPABASE.md)

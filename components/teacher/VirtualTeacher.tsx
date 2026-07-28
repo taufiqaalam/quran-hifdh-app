@@ -333,9 +333,9 @@ export default function VirtualTeacher({
         </div>
 
         <div className="home-teacher-capabilities" aria-label="How Noor supports you">
-          <span>Plans today’s lesson</span>
-          <span>Remembers weak āyāt</span>
-          <span>Keeps revision on track</span>
+          <span>Helps you choose a passage</span>
+          <span>Guides each recitation step</span>
+          <span>Responds to your result</span>
         </div>
 
         <button

@@ -3,29 +3,15 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { getSurah, QURAN_SOURCES, type Surah } from '@/lib/quran-data'
-import { getAyahProgress } from '@/lib/store'
 import QuranAudioPlayer from '@/components/quran/QuranAudioPlayer'
 import Link from 'next/link'
-import { ArrowLeft, BookOpen, CheckCircle2, Clock3, Mic } from 'lucide-react'
-
-interface AyahProgress {
-  ayahNumber: number
-  status: 'learning' | 'reviewing' | 'memorised'
-  accuracy: number
-}
+import { ArrowLeft, Mic } from 'lucide-react'
 
 export default function SurahPage() {
   const params = useParams()
   const surahId = parseInt(params.id as string)
   const [surah, setSurah] = useState<Surah | null>(null)
   const [loading, setLoading] = useState(true)
-  const progressEntries = getAyahProgress(surahId) as AyahProgress[]
-  const progress = new Map<number, AyahProgress>()
-  progressEntries.forEach(item => progress.set(item.ayahNumber, item))
-  const stats = {
-    memorised: progressEntries.filter(item => item.status === 'memorised').length,
-    total: progressEntries.length,
-  }
 
   useEffect(() => {
     getSurah(surahId).then(s => {
@@ -37,12 +23,10 @@ export default function SurahPage() {
   if (loading) return <div style={{ padding: 40, textAlign: 'center', color: '#6b7280' }}>Loading...</div>
   if (!surah) return <div style={{ padding: 40, textAlign: 'center', color: '#6b7280' }}>Surah not found</div>
 
-  const percent = surah.ayat.length > 0 ? Math.round((stats.memorised / surah.ayat.length) * 100) : 0
-
   return (
     <div>
       <Link href="/" style={{ color: 'var(--primary)', textDecoration: 'none', fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 7, marginBottom: 16 }}>
-        <ArrowLeft size={15} aria-hidden="true" /> Back to Dashboard
+        <ArrowLeft size={15} aria-hidden="true" /> Back to Home
       </Link>
 
       <div style={{ background: 'white', borderRadius: 12, padding: 24, border: '1px solid #e5e7eb', marginBottom: 24 }}>
@@ -61,15 +45,6 @@ export default function SurahPage() {
           </Link>
         </div>
 
-        <div style={{ marginTop: 16 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 6 }}>
-            <span>Progress: {stats.memorised}/{surah.ayat.length} ayat memorised</span>
-            <span>{percent}%</span>
-          </div>
-          <div style={{ height: 8, background: '#e5e7eb', borderRadius: 4, overflow: 'hidden' }}>
-            <div style={{ height: '100%', width: `${percent}%`, background: 'linear-gradient(90deg, var(--primary), var(--accent))', borderRadius: 4, transition: 'width 0.5s' }} />
-          </div>
-        </div>
       </div>
 
       <QuranAudioPlayer
@@ -82,17 +57,7 @@ export default function SurahPage() {
       />
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {surah.ayat.map(ayah => {
-          const prog = progress.get(ayah.ayahNumber)
-          const statusColor = prog?.status === 'memorised' ? 'var(--accent)' : prog?.status === 'reviewing' ? 'var(--warning)' : 'var(--danger)'
-          const StatusIcon = prog?.status === 'memorised'
-            ? CheckCircle2
-            : prog?.status === 'reviewing'
-              ? Clock3
-              : BookOpen
-          const statusText = prog?.status === 'memorised' ? 'Memorised' : prog?.status === 'reviewing' ? 'Reviewing' : 'Learning'
-
-          return (
+        {surah.ayat.map(ayah => (
             <Link key={ayah.id} href={`/recite?surah=${surahId}&ayah=${ayah.ayahNumber}`} style={{ textDecoration: 'none' }}>
               <div style={{
                 background: 'white', borderRadius: 10, padding: 16, border: '1px solid #e5e7eb',
@@ -118,16 +83,9 @@ export default function SurahPage() {
                   </div>
                   <div style={{ fontSize: 13, color: '#6b7280', lineHeight: 1.65 }}>{ayah.textEn}</div>
                 </div>
-                {prog && (
-                  <div style={{ fontSize: 11, color: statusColor, fontWeight: 600, whiteSpace: 'nowrap', marginTop: 4 }}>
-                    <StatusIcon size={14} aria-hidden="true" /> {statusText}
-                    {prog.accuracy > 0 && <span style={{ marginLeft: 4 }}>{prog.accuracy}%</span>}
-                  </div>
-                )}
               </div>
             </Link>
-          )
-        })}
+        ))}
       </div>
 
       <div style={{

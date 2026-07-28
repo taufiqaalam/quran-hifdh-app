@@ -4,8 +4,16 @@ import { useState, useEffect } from 'react'
 import { runFullAnalysis, getTeacherAnalysisText } from '@/lib/analytics/service'
 import type { AnalyticsResult, Insight } from '@/lib/analytics/types'
 import Link from 'next/link'
+import AdvancedFeatureNotice from '@/components/features/AdvancedFeatureNotice'
+import { PRODUCT_FEATURES } from '@/lib/product-features'
 
 export default function InsightsPage() {
+  return PRODUCT_FEATURES.weaknessInsights
+    ? <InsightsFeaturePreview />
+    : <AdvancedFeatureNotice name="Recitation insights" />
+}
+
+function InsightsFeaturePreview() {
   const [result, setResult] = useState<AnalyticsResult | null>(null)
   const [loading, setLoading] = useState(true)
 

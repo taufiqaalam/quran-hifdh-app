@@ -11,6 +11,8 @@ import Link from 'next/link'
 import type { Ayah } from '@/lib/quran-data'
 import type { ReviewState } from '@/lib/review/types'
 import { localDateString } from '@/lib/date'
+import AdvancedFeatureNotice from '@/components/features/AdvancedFeatureNotice'
+import { PRODUCT_FEATURES } from '@/lib/product-features'
 
 const MODES: { key: ReviewMode; label: string; icon: string }[] = [
   { key: 'normal', label: 'Normal', icon: '📖' },
@@ -22,6 +24,12 @@ const MODES: { key: ReviewMode; label: string; icon: string }[] = [
 ]
 
 export default function ReviewSessionPage() {
+  return PRODUCT_FEATURES.smartReview
+    ? <ReviewFeaturePreview />
+    : <AdvancedFeatureNotice name="Smart review" />
+}
+
+function ReviewFeaturePreview() {
   const [queue, setQueue] = useState<ReviewItemType[]>([])
   const [currentIdx, setCurrentIdx] = useState(0)
   const [mode, setMode] = useState<ReviewMode>('normal')

@@ -14,7 +14,7 @@
 }
 
 .welcome h1,
-.statsSection h2,
+.coreFlow h2,
 .library h2 {
   margin: 0;
   letter-spacing: -0.035em;
@@ -68,27 +68,127 @@
   min-height: 410px;
 }
 
-.dailyPlan,
-.statsSection,
+.coreFlow,
 .library {
   display: grid;
   gap: 20px;
 }
 
-.dailyPlan {
+.coreFlow {
   margin-top: 2px;
 }
 
-.learningColumn {
+.flowGrid {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(280px, 0.75fr);
-  gap: 18px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
 }
 
-.learningColumn > :global(*) {
-  height: 100%;
-  margin-bottom: 0 !important;
-  border-radius: 22px !important;
+.flowCard {
+  position: relative;
+  min-height: 190px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  color: var(--foreground);
+  background:
+    radial-gradient(circle at 100% 0, rgba(201, 154, 53, 0.09), transparent 34%),
+    var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: var(--shadow-card);
+  text-decoration: none;
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.flowCard:hover {
+  transform: translateY(-3px);
+  border-color: rgba(201, 154, 53, 0.5);
+  box-shadow: var(--shadow-soft);
+}
+
+.flowCard > span {
+  width: 45px;
+  height: 45px;
+  display: grid;
+  place-items: center;
+  color: #a77722;
+  background: var(--primary-light);
+  border: 1px solid rgba(201, 154, 53, 0.2);
+  border-radius: 14px;
+}
+
+.flowCard > small {
+  margin-top: 24px;
+  color: #a77722;
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.flowCard > strong {
+  margin-top: 6px;
+  font-family: var(--heading-font);
+  font-size: 23px;
+  font-weight: 600;
+}
+
+.flowCard > p {
+  margin: 10px 0 0;
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.flowCardPrimary {
+  color: #fffaf0;
+  background:
+    radial-gradient(circle at 100% 0, rgba(218, 176, 80, 0.18), transparent 38%),
+    linear-gradient(145deg, #050505, #1c1914);
+  border-color: rgba(201, 154, 53, 0.55);
+}
+
+.flowCardPrimary > span {
+  color: #e6c574;
+  background: rgba(230, 197, 116, 0.1);
+  border-color: rgba(230, 197, 116, 0.32);
+}
+
+.flowCardPrimary > small {
+  color: #e6c574;
+}
+
+.flowCardPrimary > p {
+  color: rgba(255, 250, 240, 0.68);
+}
+
+.flowAction {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.flowAction a {
+  min-height: 44px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--primary);
+  border-radius: 12px;
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.flowAction a:first-child {
+  color: #fff;
+  background: var(--primary);
+}
+
+.flowAction a:last-child {
+  background: var(--primary-light);
 }
 
 .sectionHeading,
@@ -417,10 +517,19 @@
     white-space: normal;
   }
 
-  .learningColumn,
+  .flowGrid,
   .statGrid,
   .surahGrid {
     grid-template-columns: 1fr;
+  }
+
+  .flowAction {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .flowAction a {
+    justify-content: center;
   }
 
   .sectionHeading,

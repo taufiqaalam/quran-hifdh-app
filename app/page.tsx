@@ -2,36 +2,15 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
+import { BookOpenText, Headphones, Mic } from 'lucide-react'
 import { getAllSurahs, QURAN_SOURCES, type SurahMeta } from '@/lib/quran-data'
-import { getStats, getStreak, getTotalSessions } from '@/lib/store'
+import { getTotalSessions } from '@/lib/store'
 import { trackEvent } from '@/lib/analytics/events'
 import VirtualTeacher from '@/components/teacher/VirtualTeacher'
-import TodaysLessonCard from '@/components/lesson/TodaysLessonCard'
-import DueReviewCard from '@/components/review/DueReviewCard'
 import styles from './dashboard.module.css'
-
-interface DashboardStats {
-  total: number
-  learning: number
-  reviewing: number
-  memorised: number
-  averageAccuracy: number
-  needReview: number
-}
-
-const EMPTY_STATS: DashboardStats = {
-  total: 0,
-  learning: 0,
-  reviewing: 0,
-  memorised: 0,
-  averageAccuracy: 0,
-  needReview: 0,
-}
 
 export default function Dashboard() {
   const [surahs, setSurahs] = useState<SurahMeta[]>([])
-  const [stats, setStats] = useState<DashboardStats>(EMPTY_STATS)
-  const [streak, setStreak] = useState(0)
   const [totalSessions, setTotalSessions] = useState(0)
   const [loading, setLoading] = useState(true)
   const [query, setQuery] = useState('')
@@ -40,8 +19,6 @@ export default function Dashboard() {
     getAllSurahs()
       .then(data => {
         setSurahs(data)
-        setStats(getStats())
-        setStreak(getStreak())
         setTotalSessions(getTotalSessions())
       })
       .finally(() => setLoading(false))
@@ -60,13 +37,9 @@ export default function Dashboard() {
     )
   }, [query, surahs])
 
-  const totalAyat = surahs.reduce((sum, surah) => sum + surah.ayahCount, 0)
-  const memorisedPercent =
-    totalAyat > 0 ? Math.round((stats.memorised / totalAyat) * 100) : 0
-
   if (loading) {
     return (
-      <div className={styles.loadingShell} aria-label="Loading dashboard">
+      <div className={styles.loadingShell} aria-label="Loading AyahNest">
         <div className={styles.loadingHero} />
         <div className={styles.loadingGrid}>
           <span />
@@ -81,11 +54,11 @@ export default function Dashboard() {
     <div className={styles.dashboard}>
       <section className={styles.welcome}>
         <div>
-          <p className={styles.eyebrow}>Assalāmu ʿalaykum · welcome back</p>
-          <h1>Continue your journey with the Qur’an</h1>
+          <p className={styles.eyebrow}>Welcome to AyahNest</p>
+          <h1>A calmer way to practise the Qur’an</h1>
           <p className={styles.intro}>
-            Memorise with a clear plan, practise with confidence, and return to
-            every āyah before it fades.
+            Choose a sūrah, listen to a trusted reciter, then practise one āyah,
+            a range, or the whole sūrah.
           </p>
         </div>
         <p className={`${styles.bismillah} quran-text`} lang="ar" dir="rtl">
@@ -96,75 +69,55 @@ export default function Dashboard() {
       <VirtualTeacher
         variant="home"
         className={styles.noorSpotlight}
-        state={
-          totalSessions === 0
-            ? 'welcome'
-            : streak >= 3
-              ? 'ready_to_begin'
-              : 'returning_after_absence'
-        }
+        state={totalSessions === 0 ? 'welcome' : 'ready_to_begin'}
         showAction
-        actionLabel="Begin today’s lesson"
-        onAction={() => window.location.assign('/lesson')}
-        secondaryActionLabel="See how Noor guides you"
+        actionLabel="Start reciting"
+        onAction={() => window.location.assign('/recite')}
+        secondaryActionLabel="See how it works"
         onSecondaryAction={() => window.location.assign('/how-it-works')}
-        contextOverride={{
-          streak,
-          ayatCompletedToday: 0,
-          weakAyahCount: stats.needReview,
-          totalMemorised: stats.memorised,
-          averageAccuracy: stats.averageAccuracy,
-          totalSessions,
-        }}
+        contextOverride={{ totalSessions }}
       />
 
-      <section className={styles.dailyPlan} aria-labelledby="daily-plan-heading">
+      <section className={styles.coreFlow} aria-labelledby="core-flow-heading">
         <div className={styles.sectionHeading}>
           <div>
-            <p className={styles.eyebrow}>Prepared by Noor</p>
-            <h2 id="daily-plan-heading">Your next best steps</h2>
+            <p className={styles.eyebrow}>Simple by design</p>
+            <h2 id="core-flow-heading">Read, listen, then recite</h2>
           </div>
           <p className={styles.sectionIntro}>
-            Follow the guided lesson or reinforce what is due today.
+            Everything you need for a focused practice session—without the clutter.
           </p>
         </div>
-        <div className={styles.learningColumn}>
-          <TodaysLessonCard />
-          <DueReviewCard />
-        </div>
-      </section>
 
-      <section className={styles.statsSection} aria-labelledby="progress-heading">
-        <div className={styles.sectionHeading}>
-          <div>
-            <p className={styles.eyebrow}>Your progress</p>
-            <h2 id="progress-heading">Small steps, kept consistently</h2>
-          </div>
-          <Link href="/progress">View full progress <span aria-hidden="true">→</span></Link>
+        <div className={styles.flowGrid}>
+          <Link href="#surah-library-heading" className={styles.flowCard}>
+            <span><BookOpenText size={21} aria-hidden="true" /></span>
+            <small>Step 1</small>
+            <strong>Choose a sūrah</strong>
+            <p>Browse all 114 sūrahs with clear Indo-Pak Arabic, transliteration and meaning.</p>
+          </Link>
+          <Link href="/surah/78" className={styles.flowCard}>
+            <span><Headphones size={21} aria-hidden="true" /></span>
+            <small>Step 2</small>
+            <strong>Listen and follow</strong>
+            <p>Hear a trusted reciter and follow the passage before you practise.</p>
+          </Link>
+          <Link href="/recite" className={`${styles.flowCard} ${styles.flowCardPrimary}`}>
+            <span><Mic size={21} aria-hidden="true" /></span>
+            <small>Step 3</small>
+            <strong>Recite and check</strong>
+            <p>Record one āyah, a range or a whole sūrah and receive simple textual feedback.</p>
+          </Link>
         </div>
 
-        <div className={styles.statGrid}>
-          <MetricCard label="Current streak" value={`${streak} days`} detail="Keep returning, even briefly" accent="gold" />
-          <MetricCard label="Memorised" value={String(stats.memorised)} detail={`${memorisedPercent}% of the Qur’an`} accent="green" />
-          <MetricCard label="Due for review" value={String(stats.needReview)} detail="Ayat needing reinforcement" accent="rose" />
-          <MetricCard label="Average accuracy" value={`${stats.averageAccuracy}%`} detail={`${totalSessions} completed sessions`} accent="blue" />
-        </div>
-
-        <div className={styles.overallProgress}>
-          <div>
-            <span>Overall memorisation</span>
-            <strong>{stats.memorised.toLocaleString()} of {totalAyat.toLocaleString()} ayat</strong>
-          </div>
-          <div
-            className={styles.progressTrack}
-            role="progressbar"
-            aria-label="Overall Quran memorisation"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={memorisedPercent}
-          >
-            <span style={{ width: `${memorisedPercent}%` }} />
-          </div>
+        <div className={styles.flowAction}>
+          <Link href="/recite">
+            <Mic size={17} aria-hidden="true" />
+            Open Recitation Studio
+          </Link>
+          <Link href="/how-it-works">
+            View the simple guide <span aria-hidden="true">→</span>
+          </Link>
         </div>
       </section>
 
@@ -173,7 +126,7 @@ export default function Dashboard() {
           <div>
             <p className={styles.eyebrow}>Qur’an library</p>
             <h2 id="surah-library-heading">Choose a sūrah</h2>
-            <p>Read the Uthmani Arabic, transliteration and English meaning together.</p>
+            <p>Read the Indo-Pak Arabic, transliteration and English meaning together.</p>
           </div>
           <label className={styles.searchBox}>
             <span className="sr-only">Search surahs</span>
@@ -209,7 +162,7 @@ export default function Dashboard() {
         <div className={styles.sourceNote}>
           <span aria-hidden="true">◈</span>
           <p>
-            Arabic: <strong>Uthmani</strong> · Transliteration: <strong>English Transliteration</strong> ·
+            Arabic: <strong>Indo-Pak</strong> · Transliteration: <strong>English Transliteration</strong> ·
             Meaning: <strong>{QURAN_SOURCES.translationName}</strong> — sourced from{' '}
             <a href={QURAN_SOURCES.providerUrl} target="_blank" rel="noreferrer">
               {QURAN_SOURCES.provider}
@@ -218,25 +171,5 @@ export default function Dashboard() {
         </div>
       </section>
     </div>
-  )
-}
-
-function MetricCard({
-  label,
-  value,
-  detail,
-  accent,
-}: {
-  label: string
-  value: string
-  detail: string
-  accent: 'gold' | 'green' | 'rose' | 'blue'
-}) {
-  return (
-    <article className={`${styles.metricCard} ${styles[accent]}`}>
-      <span>{label}</span>
-      <strong>{value}</strong>
-      <small>{detail}</small>
-    </article>
   )
 }

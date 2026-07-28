@@ -7,17 +7,11 @@ import { Menu, Mic, Moon, Sun, X } from 'lucide-react'
 import FloatingNoor from '@/components/teacher/FloatingNoor'
 
 const PRIMARY_LINKS = [
-  { href: '/', label: 'Dashboard' },
+  { href: '/', label: 'Home' },
   { href: '/how-it-works', label: 'How it works' },
-  { href: '/lesson', label: 'Lesson' },
-  { href: '/review', label: 'Review' },
-  { href: '/test', label: 'Test' },
-  { href: '/progress', label: 'Progress' },
 ]
 
-const MORE_LINKS = [
-  { href: '/insights', label: 'Insights' },
-  { href: '/similar', label: 'Similar ayat' },
+const MY_SPACE_LINKS = [
   { href: '/family', label: 'Family' },
   { href: '/madrasah', label: 'Madrasah' },
   { href: '/account', label: 'Account' },
@@ -49,13 +43,13 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     <>
       <header className="app-header">
         <nav className="app-nav" aria-label="Main navigation">
-          <Link href="/" className="brand" aria-label="Quran Hifdh home">
+          <Link href="/" className="brand" aria-label="AyahNest home">
             <span className="brand-mark" aria-hidden="true">
-              <span>ق</span>
+              <span>آ</span>
             </span>
             <span className="brand-copy">
-              <strong>Quran Hifdh</strong>
-              <small>AI-powered Hifdh companion</small>
+              <strong>AyahNest</strong>
+              <small>Listen. Recite. Remember.</small>
             </span>
           </Link>
 
@@ -71,15 +65,14 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                 </Link>
               ))}
               <details className="more-menu">
-                <summary className="nav-link">More</summary>
+                <summary className="nav-link">My space</summary>
                 <div className="more-menu-panel">
-                  {MORE_LINKS.map(link => (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  className={isActive(link.href) ? 'active' : ''}
-                  onClick={() => setMenuOpen(false)}
-                >
+                  {MY_SPACE_LINKS.map(link => (
+                    <Link
+                      key={link.href}
+                      href={link.href}
+                      className={isActive(link.href) ? 'active' : ''}
+                    >
                       {link.label}
                     </Link>
                   ))}
@@ -134,11 +127,23 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
         {menuOpen && (
           <nav id="mobile-navigation" className="mobile-nav" aria-label="Mobile navigation">
-            {[...PRIMARY_LINKS, ...MORE_LINKS].map(link => (
+            {PRIMARY_LINKS.map(link => (
               <Link
                 key={link.href}
                 href={link.href}
                 className={isActive(link.href) ? 'active' : ''}
+                onClick={() => setMenuOpen(false)}
+              >
+                {link.label}
+              </Link>
+            ))}
+            <span className="mobile-nav-heading">My space</span>
+            {MY_SPACE_LINKS.map(link => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={isActive(link.href) ? 'active' : ''}
+                onClick={() => setMenuOpen(false)}
               >
                 {link.label}
               </Link>

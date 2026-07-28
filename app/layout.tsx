@@ -13,8 +13,9 @@ const indoPak = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Quran Learning App — Hifdh Tracker",
-  description: "Memorise the Quran with voice verification and AI feedback",
+  title: "AyahNest — Listen. Recite. Remember.",
+  description:
+    "Read and listen to the Qur’an, practise your recitation, and receive clear text-based feedback with Noor by your side.",
 };
 
 export default function RootLayout({

@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react'
 import { getAyahProgress, getStats, getStreak, exportCSV } from '@/lib/store'
 import Link from 'next/link'
+import AdvancedFeatureNotice from '@/components/features/AdvancedFeatureNotice'
+import { PRODUCT_FEATURES } from '@/lib/product-features'
 
 interface ProgressItem {
   surahId: number
@@ -14,6 +16,12 @@ interface ProgressItem {
 }
 
 export default function ProgressPage() {
+  return PRODUCT_FEATURES.detailedProgress
+    ? <ProgressFeaturePreview />
+    : <AdvancedFeatureNotice name="Detailed progress" />
+}
+
+function ProgressFeaturePreview() {
   const [progress, setProgress] = useState<ProgressItem[]>([])
   const [stats, setStats] = useState({ total: 0, learning: 0, reviewing: 0, memorised: 0, averageAccuracy: 0 })
   const [streak, setStreak] = useState(0)

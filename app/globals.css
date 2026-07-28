@@ -362,6 +362,16 @@ a {
     font-weight: 600;
   }
 
+  .mobile-nav-heading {
+    grid-column: 1 / -1;
+    padding: 10px 12px 3px;
+    color: var(--text-muted);
+    font-size: 9px;
+    font-weight: 850;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+  }
+
   .mobile-nav .mobile-recite-button {
     grid-column: 1 / -1;
     margin-top: 5px;
