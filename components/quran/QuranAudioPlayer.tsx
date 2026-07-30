@@ -10,7 +10,7 @@ export interface AudioVerse {
   text?: string
 }
 
-type ReciterId = 'alafasy' | 'abdul-basit' | 'husary'
+export type ReciterId = 'alafasy' | 'abdul-basit' | 'husary'
 
 const RECITERS: Array<{ id: ReciterId; name: string; style: string }> = [
   { id: 'alafasy', name: 'Mishary Rashid Alafasy', style: 'Murattal' },
@@ -18,7 +18,7 @@ const RECITERS: Array<{ id: ReciterId; name: string; style: string }> = [
   { id: 'husary', name: 'Mahmoud Khalil Al-Husary', style: 'Murattal' },
 ]
 
-const RECITER_KEY = 'quran-preferred-reciter'
+export const QURAN_RECITER_KEY = 'quran-preferred-reciter'
 
 interface VerseTiming {
   verseKey: string
@@ -60,12 +60,16 @@ export default function QuranAudioPlayer({
   compact = false,
   showFollowText = true,
   showQueueControls = true,
+  onReciterChange,
+  onPlaybackStart,
 }: {
   verses: AudioVerse[]
   title: string
   compact?: boolean
   showFollowText?: boolean
   showQueueControls?: boolean
+  onReciterChange?: (reciter: ReciterId) => void
+  onPlaybackStart?: () => void
 }) {
   const audioRef = useRef<HTMLAudioElement>(null)
   const playbackRequested = useRef(false)
@@ -127,7 +131,7 @@ export default function QuranAudioPlayer({
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
-      const saved = localStorage.getItem(RECITER_KEY)
+      const saved = localStorage.getItem(QURAN_RECITER_KEY)
       if (RECITERS.some(item => item.id === saved)) setReciter(saved as ReciterId)
       setCurrentIndex(0)
       setCurrentTime(0)
@@ -245,7 +249,8 @@ export default function QuranAudioPlayer({
     setCurrentTime(0)
     setDuration(0)
     setReciter(nextReciter)
-    localStorage.setItem(RECITER_KEY, nextReciter)
+    localStorage.setItem(QURAN_RECITER_KEY, nextReciter)
+    onReciterChange?.(nextReciter)
   }
 
   function handleLoadedMetadata() {
@@ -439,7 +444,10 @@ export default function QuranAudioPlayer({
         onLoadedMetadata={handleLoadedMetadata}
         onSeeked={event => setCurrentTime(event.currentTarget.currentTime)}
         onTimeUpdate={event => handleTimeUpdate(event.currentTarget.currentTime)}
-        onPlay={() => setIsPlaying(true)}
+        onPlay={() => {
+          onPlaybackStart?.()
+          setIsPlaying(true)
+        }}
         onPause={() => setIsPlaying(false)}
         onEnded={finishCurrentVerse}
         onError={handleAudioError}

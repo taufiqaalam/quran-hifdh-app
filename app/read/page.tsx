@@ -6,12 +6,16 @@ import {
   ChevronLeft,
   ChevronRight,
   Compass,
+  Headphones,
   Languages,
   Search,
   Sparkles,
   Volume2,
 } from 'lucide-react'
-import QuranAudioPlayer from '@/components/quran/QuranAudioPlayer'
+import QuranAudioPlayer, {
+  QURAN_RECITER_KEY,
+  type ReciterId,
+} from '@/components/quran/QuranAudioPlayer'
 import type {
   QuranChapter,
   QuranContentResult,
@@ -30,7 +34,22 @@ interface ApiPayload<T> extends QuranContentResult<T> {
   error?: string
 }
 
+interface VerseTiming {
+  verseKey: string
+  segments: [number, number, number][]
+}
+
+interface TimingData {
+  audioUrl: string
+  timestamps: VerseTiming[]
+}
+
 const READER_PREFERENCES_KEY = 'ayahnest-reader-preferences'
+const RECITER_NAMES: Record<ReciterId, string> = {
+  alafasy: 'Mishary Rashid Alafasy',
+  'abdul-basit': 'Abdul Basit Abdus Samad',
+  husary: 'Mahmoud Khalil Al-Husary',
+}
 const NAVIGATION_LIMITS: Record<NavigationMode, number> = {
   chapter: 114,
   juz: 30,
@@ -60,7 +79,24 @@ function navigationLabel(mode: NavigationMode): string {
   return mode[0].toUpperCase() + mode.slice(1)
 }
 
-function TajweedWords({ words }: { words: QuranWord[] }) {
+function wordKey(word: QuranWord): string {
+  return word.location || String(word.id)
+}
+
+function wordText(word: QuranWord, mode: ScriptMode): string {
+  if (mode === 'indopak') return word.textIndopak || word.textUthmani
+  return word.textQpcHafs || word.textUthmani
+}
+
+function TajweedWords({
+  words,
+  onWordClick,
+  activeWord,
+}: {
+  words: QuranWord[]
+  onWordClick?: (word: QuranWord) => void
+  activeWord?: string
+}) {
   const pages = [...new Set(words.map(word => word.pageNumber).filter(Boolean))]
   const fontRules = pages
     .map(
@@ -92,36 +128,103 @@ function TajweedWords({ words }: { words: QuranWord[] }) {
     <>
       <style>{fontRules}</style>
       <span className={styles.tajweedWords}>
-        {words.map(word => (
-          <span
-            key={word.location || word.id}
-            className={word.pageNumber ? `qcf-tajweed-${word.pageNumber}` : undefined}
-            style={{
-              fontFamily: word.pageNumber
-                ? `"QCF-Tajweed-${word.pageNumber}", var(--font-indopak), serif`
-                : 'var(--font-indopak), serif',
-            }}
-          >
-            {word.charType === 'end'
+        {words.map(word => {
+          const content =
+            word.charType === 'end'
               ? word.textQpcHafs || word.textUthmani
               : word.qcfCode ||
                 word.textTajweed ||
                 word.textQpcHafs ||
-                word.textUthmani}{' '}
-          </span>
-        ))}
+                word.textUthmani
+          const qcfClass = word.pageNumber
+            ? `qcf-tajweed-${word.pageNumber}`
+            : undefined
+          const fontFamily = word.pageNumber
+            ? `"QCF-Tajweed-${word.pageNumber}", var(--font-indopak), serif`
+            : 'var(--font-indopak), serif'
+
+          if (onWordClick && word.charType !== 'end') {
+            return (
+              <button
+                key={wordKey(word)}
+                type="button"
+                className={`${styles.pronunciationWord} ${styles.tajweedWordButton} ${qcfClass ?? ''} ${
+                  activeWord === wordKey(word) ? styles.playingWord : ''
+                }`}
+                style={{ fontFamily }}
+                onClick={() => onWordClick(word)}
+                aria-label={`Play word ${word.position} with the selected reciter`}
+              >
+                {content}
+              </button>
+            )
+          }
+
+          return (
+            <span
+              key={wordKey(word)}
+              className={qcfClass}
+              style={{ fontFamily }}
+            >
+              {content}{' '}
+            </span>
+          )
+        })}
       </span>
     </>
   )
 }
 
+function PronunciationWords({
+  words,
+  mode,
+  activeWord,
+  onWordClick,
+}: {
+  words: QuranWord[]
+  mode: ScriptMode
+  activeWord: string
+  onWordClick: (word: QuranWord) => void
+}) {
+  return (
+    <span className={styles.pronunciationWords}>
+      {words.map(word =>
+        word.charType === 'end' ? (
+          <span key={wordKey(word)} className={styles.verseEnd}>
+            {wordText(word, mode)}
+          </span>
+        ) : (
+          <button
+            key={wordKey(word)}
+            type="button"
+            className={`${styles.pronunciationWord} ${
+              activeWord === wordKey(word) ? styles.playingWord : ''
+            }`}
+            onClick={() => onWordClick(word)}
+            aria-label={`Play word ${word.position} with the selected reciter`}
+          >
+            {wordText(word, mode)}
+          </button>
+        ),
+      )}
+    </span>
+  )
+}
+
 export default function ReadPage() {
   const pendingPosition = useRef<'start' | 'end' | number | null>(null)
+  const wordAudio = useRef<HTMLAudioElement>(null)
+  const wordAudioStopAt = useRef(Number.POSITIVE_INFINITY)
+  const timingCache = useRef(new Map<string, Promise<TimingData | null>>())
   const [chapters, setChapters] = useState<QuranChapter[]>([])
   const [mode, setMode] = useState<NavigationMode>('chapter')
   const [selection, setSelection] = useState(1)
   const [script, setScript] = useState<ScriptMode>('uthmani')
   const [showMeaning, setShowMeaning] = useState(true)
+  const [showWordHelp, setShowWordHelp] = useState(false)
+  const [wordReciter, setWordReciter] = useState<ReciterId>('alafasy')
+  const [activeWord, setActiveWord] = useState('')
+  const [wordStatus, setWordStatus] = useState('')
   const [verses, setVerses] = useState<QuranVerse[]>([])
   const [activeVerseIndex, setActiveVerseIndex] = useState(0)
   const [source, setSource] = useState<QuranSource | null>(null)
@@ -145,29 +248,46 @@ export default function ReadPage() {
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       const saved = window.localStorage.getItem(READER_PREFERENCES_KEY)
-      if (!saved) return
-      try {
-        const preferences = JSON.parse(saved) as {
-          script?: ScriptMode
-          showMeaning?: boolean
+      if (saved) {
+        try {
+          const preferences = JSON.parse(saved) as {
+            script?: ScriptMode
+            showMeaning?: boolean
+            showWordHelp?: boolean
+          }
+          if (['uthmani', 'indopak', 'tajweed'].includes(preferences.script ?? '')) {
+            setScript(preferences.script as ScriptMode)
+          }
+          if (typeof preferences.showMeaning === 'boolean') {
+            setShowMeaning(preferences.showMeaning)
+          }
+          if (typeof preferences.showWordHelp === 'boolean') {
+            setShowWordHelp(preferences.showWordHelp)
+          }
+        } catch {
+          window.localStorage.removeItem(READER_PREFERENCES_KEY)
         }
-        if (['uthmani', 'indopak', 'tajweed'].includes(preferences.script ?? '')) {
-          setScript(preferences.script as ScriptMode)
-        }
-        if (typeof preferences.showMeaning === 'boolean') {
-          setShowMeaning(preferences.showMeaning)
-        }
-      } catch {
-        window.localStorage.removeItem(READER_PREFERENCES_KEY)
+      }
+      const savedReciter = window.localStorage.getItem(QURAN_RECITER_KEY)
+      if (['alafasy', 'abdul-basit', 'husary'].includes(savedReciter ?? '')) {
+        setWordReciter(savedReciter as ReciterId)
       }
     })
     return () => cancelAnimationFrame(frame)
   }, [])
 
-  function savePreferences(nextScript: ScriptMode, nextShowMeaning: boolean) {
+  function savePreferences(
+    nextScript: ScriptMode,
+    nextShowMeaning: boolean,
+    nextShowWordHelp: boolean,
+  ) {
     window.localStorage.setItem(
       READER_PREFERENCES_KEY,
-      JSON.stringify({ script: nextScript, showMeaning: nextShowMeaning }),
+      JSON.stringify({
+        script: nextScript,
+        showMeaning: nextShowMeaning,
+        showWordHelp: nextShowWordHelp,
+      }),
     )
   }
 
@@ -235,6 +355,7 @@ export default function ReadPage() {
     activeVerseIndex < verses.length - 1 || selection < NAVIGATION_LIMITS[mode]
 
   function changeSelection(nextMode: NavigationMode, nextSelection: number) {
+    stopWordPronunciation()
     pendingPosition.current = 'start'
     setMode(nextMode)
     setSelection(nextSelection)
@@ -242,6 +363,7 @@ export default function ReadPage() {
   }
 
   function movePrevious() {
+    stopWordPronunciation()
     if (activeVerseIndex > 0) {
       setActiveVerseIndex(index => index - 1)
       return
@@ -253,6 +375,7 @@ export default function ReadPage() {
   }
 
   function moveNext() {
+    stopWordPronunciation()
     if (activeVerseIndex < verses.length - 1) {
       setActiveVerseIndex(index => index + 1)
       return
@@ -264,15 +387,131 @@ export default function ReadPage() {
   }
 
   function chooseScript(nextScript: ScriptMode) {
+    stopWordPronunciation()
     setScript(nextScript)
-    savePreferences(nextScript, showMeaning)
+    savePreferences(nextScript, showMeaning, showWordHelp)
   }
 
   function toggleMeaning() {
     setShowMeaning(current => {
-      savePreferences(script, !current)
+      savePreferences(script, !current, showWordHelp)
       return !current
     })
+  }
+
+  function toggleWordHelp() {
+    stopWordPronunciation()
+    setShowWordHelp(current => {
+      savePreferences(script, showMeaning, !current)
+      return !current
+    })
+  }
+
+  function stopWordPronunciation() {
+    wordAudio.current?.pause()
+    wordAudioStopAt.current = Number.POSITIVE_INFINITY
+    setActiveWord('')
+    setWordStatus('')
+  }
+
+  function handleWordReciterChange(nextReciter: ReciterId) {
+    stopWordPronunciation()
+    setWordReciter(nextReciter)
+  }
+
+  async function getTimingData(reciter: ReciterId, chapterId: number) {
+    const cacheKey = `${reciter}:${chapterId}`
+    const cached = timingCache.current.get(cacheKey)
+    if (cached) return cached
+
+    const request = fetch(
+      `/api/quran/audio-timing?reciter=${reciter}&surah=${chapterId}`,
+    )
+      .then(async response => {
+        const payload = (await response.json()) as TimingData & {
+          success?: boolean
+        }
+        if (!response.ok || !payload.success) return null
+        return payload
+      })
+      .catch(() => null)
+    timingCache.current.set(cacheKey, request)
+    return request
+  }
+
+  async function loadAudioSource(audio: HTMLAudioElement, url: string) {
+    const absoluteUrl = new URL(url, window.location.href).href
+    if (audio.src === absoluteUrl && audio.readyState >= HTMLMediaElement.HAVE_METADATA) {
+      return
+    }
+
+    await new Promise<void>((resolve, reject) => {
+      const ready = () => {
+        cleanup()
+        resolve()
+      }
+      const failed = () => {
+        cleanup()
+        reject(new Error('Audio could not be loaded.'))
+      }
+      const cleanup = () => {
+        audio.removeEventListener('loadedmetadata', ready)
+        audio.removeEventListener('error', failed)
+      }
+      audio.addEventListener('loadedmetadata', ready, { once: true })
+      audio.addEventListener('error', failed, { once: true })
+      audio.src = absoluteUrl
+      audio.load()
+    })
+  }
+
+  async function playWord(word: QuranWord) {
+    const audio = wordAudio.current
+    if (!audio || !activeVerse) return
+    const key = wordKey(word)
+
+    if (activeWord === key && !audio.paused) {
+      stopWordPronunciation()
+      return
+    }
+
+    document.querySelectorAll('audio').forEach(item => item.pause())
+    setActiveWord(key)
+    setWordStatus(`Preparing ${RECITER_NAMES[wordReciter]}…`)
+
+    try {
+      const timing = await getTimingData(wordReciter, activeVerse.chapterId)
+      const verseTiming = timing?.timestamps.find(
+        item => item.verseKey === activeVerse.verseKey,
+      )
+      const segment =
+        verseTiming?.segments.find(item => item[0] === word.position) ??
+        verseTiming?.segments[word.position - 1]
+
+      if (timing?.audioUrl && segment) {
+        await loadAudioSource(audio, timing.audioUrl)
+        audio.currentTime = segment[1] / 1000
+        wordAudioStopAt.current = segment[2] / 1000
+        setWordStatus(`${RECITER_NAMES[wordReciter]} · word ${word.position}`)
+        await audio.play()
+        return
+      }
+
+      if (word.audioUrl) {
+        await loadAudioSource(audio, word.audioUrl)
+        audio.currentTime = 0
+        wordAudioStopAt.current = Number.POSITIVE_INFINITY
+        setWordStatus('Reference word pronunciation')
+        await audio.play()
+        return
+      }
+
+      throw new Error('Word pronunciation is unavailable.')
+    } catch {
+      wordAudioStopAt.current = Number.POSITIVE_INFINITY
+      setActiveWord('')
+      setWordStatus('Pronunciation is unavailable for this word.')
+    }
   }
 
   async function submitSearch(event: React.FormEvent) {
@@ -297,6 +536,7 @@ export default function ReadPage() {
     const [chapterNumber, ayahNumber] = verseKey.split(':').map(Number)
     if (!chapterNumber || !ayahNumber) return
 
+    stopWordPronunciation()
     if (mode === 'chapter' && selection === chapterNumber) {
       const verseIndex = verses.findIndex(verse => verse.verseNumber === ayahNumber)
       if (verseIndex >= 0) setActiveVerseIndex(verseIndex)
@@ -348,7 +588,10 @@ export default function ReadPage() {
           <span>Āyah</span>
           <select
             value={activeVerseIndex}
-            onChange={event => setActiveVerseIndex(Number(event.target.value))}
+            onChange={event => {
+              stopWordPronunciation()
+              setActiveVerseIndex(Number(event.target.value))
+            }}
             aria-label="Choose an ayah"
             disabled={verses.length === 0}
           >
@@ -378,6 +621,16 @@ export default function ReadPage() {
             </button>
           ))}
         </div>
+
+        <button
+          type="button"
+          className={`${styles.meaningToggle} ${showWordHelp ? styles.toggleActive : ''}`}
+          onClick={toggleWordHelp}
+          aria-pressed={showWordHelp}
+        >
+          <Headphones size={15} aria-hidden="true" />
+          Word help
+        </button>
 
         <button
           type="button"
@@ -422,6 +675,18 @@ export default function ReadPage() {
           </div>
 
           <article className={styles.ayahCanvas}>
+            {showWordHelp && (
+              <div className={styles.wordHelpBar} role="status">
+                <span>
+                  <Headphones size={15} aria-hidden="true" />
+                  Tap any word to hear it
+                </span>
+                <strong>
+                  {wordStatus || `${RECITER_NAMES[wordReciter]} selected`}
+                </strong>
+              </div>
+            )}
+
             <div
               className={`${styles.arabic} ${script === 'indopak' ? styles.indopak : ''}`}
               lang="ar"
@@ -429,7 +694,18 @@ export default function ReadPage() {
               translate="no"
             >
               {script === 'tajweed' && tajweedAvailable && activeVerse.words.length ? (
-                <TajweedWords words={activeVerse.words} />
+                <TajweedWords
+                  words={activeVerse.words}
+                  onWordClick={showWordHelp ? playWord : undefined}
+                  activeWord={activeWord}
+                />
+              ) : showWordHelp && activeVerse.words.length ? (
+                <PronunciationWords
+                  words={activeVerse.words}
+                  mode={script}
+                  activeWord={activeWord}
+                  onWordClick={playWord}
+                />
               ) : (
                 scriptText(activeVerse, script)
               )}
@@ -450,6 +726,8 @@ export default function ReadPage() {
               compact
               showFollowText={false}
               showQueueControls={false}
+              onReciterChange={handleWordReciterChange}
+              onPlaybackStart={stopWordPronunciation}
               title={`${activeChapter?.nameSimple ?? 'Qur’an'} · Āyah ${activeVerse.verseNumber}`}
               verses={[
                 {
@@ -458,6 +736,25 @@ export default function ReadPage() {
                   text: activeVerse.textQpcHafs || activeVerse.textUthmani,
                 },
               ]}
+            />
+
+            <audio
+              ref={wordAudio}
+              preload="metadata"
+              onTimeUpdate={event => {
+                if (
+                  Number.isFinite(wordAudioStopAt.current) &&
+                  event.currentTarget.currentTime >= wordAudioStopAt.current - 0.025
+                ) {
+                  event.currentTarget.pause()
+                  wordAudioStopAt.current = Number.POSITIVE_INFINITY
+                  setActiveWord('')
+                }
+              }}
+              onEnded={() => {
+                wordAudioStopAt.current = Number.POSITIVE_INFINITY
+                setActiveWord('')
+              }}
             />
 
             {showMeaning && activeVerse.translations.length > 0 && (

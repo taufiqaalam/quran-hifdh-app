@@ -68,7 +68,7 @@
   z-index: 8;
   padding: 10px;
   display: grid;
-  grid-template-columns: minmax(210px, 1.35fr) minmax(100px, .55fr) auto auto;
+  grid-template-columns: minmax(200px, 1.35fr) minmax(90px, .5fr) auto auto auto;
   align-items: end;
   gap: 8px;
   background: color-mix(in srgb, var(--card-bg) 94%, transparent);
@@ -291,6 +291,77 @@
 
 .tajweedWords {
   word-spacing: .07em;
+}
+
+.pronunciationWords {
+  display: inline;
+}
+
+.pronunciationWord {
+  margin: 0 2px;
+  padding: 0 4px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  cursor: pointer;
+  font: inherit;
+  line-height: inherit;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    box-shadow 120ms ease,
+    transform 120ms ease;
+}
+
+.pronunciationWord:hover,
+.pronunciationWord:focus-visible {
+  background: color-mix(in srgb, var(--primary-light) 82%, transparent);
+  border-color: color-mix(in srgb, var(--primary) 28%, transparent);
+  outline: 0;
+}
+
+.pronunciationWord.playingWord {
+  background: #f1d589;
+  border-color: #d7ad4d;
+  box-shadow: 0 0 0 4px rgba(215, 173, 77, .16);
+  transform: translateY(-1px);
+}
+
+.tajweedWordButton {
+  font-size: inherit;
+}
+
+.verseEnd {
+  margin-inline-start: 5px;
+}
+
+.wordHelpBar {
+  margin: -10px 0 0;
+  padding: 9px 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text-muted);
+  background: color-mix(in srgb, var(--primary-light) 62%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary) 16%, var(--border));
+  border-radius: 11px;
+  font-size: 9px;
+}
+
+.wordHelpBar span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 750;
+}
+
+.wordHelpBar strong {
+  color: var(--primary);
+  font-size: 9px;
+  font-weight: 800;
+  text-align: right;
 }
 
 .tajweedHelp {
@@ -531,15 +602,16 @@
 
 @media (max-width: 850px) {
   .focusControls {
-    grid-template-columns: minmax(190px, 1fr) minmax(90px, .5fr);
+    grid-template-columns: minmax(190px, 1fr) minmax(90px, .5fr) auto;
   }
 
-  .scriptTabs,
-  .meaningToggle {
+  .scriptTabs {
+    grid-column: 1;
     grid-row: 2;
   }
 
   .meaningToggle {
+    grid-row: 2;
     justify-self: stretch;
   }
 }
@@ -586,7 +658,7 @@
   }
 
   .meaningToggle {
-    grid-column: 1 / -1;
+    grid-column: auto;
     grid-row: auto;
     min-height: 36px;
   }
@@ -601,6 +673,10 @@
   .arabic {
     font-size: clamp(34px, 11vw, 47px);
     line-height: 2.1;
+  }
+
+  .wordHelpBar {
+    align-items: flex-start;
   }
 
   .ayahNavigation {
