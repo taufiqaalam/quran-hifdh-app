@@ -1,0 +1,106 @@
+.page { display: grid; gap: 20px; }
+
+.hero {
+  display: flex; align-items: center; justify-content: space-between; gap: 24px;
+  padding: clamp(24px, 5vw, 48px); color: #fffaf0; border-radius: 24px;
+  background: #181713; box-shadow: var(--shadow-soft);
+}
+.hero h1 { margin: 7px 0 10px; max-width: 650px; color: #fffaf0; font-size: clamp(30px, 5vw, 52px); line-height: 1.04; letter-spacing: -.04em; }
+.hero p { max-width: 680px; margin: 0; color: #d6cfbf; line-height: 1.7; }
+.eyebrow { color: #e8c675; font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+
+.search {
+  display: flex; align-items: center; gap: 12px; min-height: 58px;
+  padding: 0 10px 0 18px; border: 1px solid var(--border); border-radius: 17px;
+  background: var(--card-bg);
+}
+.search input { flex: 1; min-width: 0; border: 0; outline: 0; color: var(--foreground); background: transparent; font: inherit; }
+.search button, .readerHeader button {
+  border: 0; border-radius: 11px; color: #fff; background: var(--primary);
+  font-weight: 750; cursor: pointer;
+}
+.search button { min-height: 40px; padding: 0 18px; }
+.search button:disabled { opacity: .45; }
+
+.controls {
+  display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 14px; align-items: end;
+  padding: 18px; border: 1px solid var(--border); border-radius: 18px;
+  background: var(--card-bg);
+}
+.controlGroup { display: grid; gap: 7px; }
+.controlGroup label { color: var(--text-dim); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; }
+.controlGroup select {
+  min-height: 44px; padding: 0 12px; border: 1px solid var(--border);
+  border-radius: 11px; color: var(--foreground); background: var(--background); font: inherit;
+}
+.scriptTabs { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--background); }
+.scriptTabs button { min-height: 36px; padding: 0 13px; border: 0; border-radius: 8px; color: var(--text-dim); background: transparent; font-weight: 700; cursor: pointer; }
+.scriptTabs .activeTab { color: #fff; background: var(--primary); }
+
+.readerHeader, .sectionHeading { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+.readerHeader span, .sectionHeading span { color: var(--accent); font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; }
+.readerHeader h2, .sectionHeading h2 { margin: 4px 0 0; font-size: clamp(22px, 3vw, 32px); }
+.readerHeader button { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 14px; }
+
+.source, .degraded { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; padding: 13px 16px; border-radius: 13px; font-size: 12px; }
+.source { border: 1px solid #cbe8d3; background: #f1fbf4; color: #205f32; }
+.degraded { border: 1px solid #ead8a2; background: #fff9e8; color: #765b11; }
+.source a, .degraded a { margin-left: auto; color: inherit; font-weight: 800; }
+
+.warning, .error, .loading { margin: 0; padding: 13px 16px; border-radius: 12px; line-height: 1.6; }
+.warning { color: #765b11; background: #fff9e8; border: 1px solid #ead8a2; }
+.error { color: #991b1b; background: var(--danger-bg); }
+.loading { color: var(--text-dim); background: var(--card-bg); border: 1px solid var(--border); }
+
+.verses { display: grid; gap: 12px; }
+.verse, .searchResults { border: 1px solid var(--border); border-radius: 18px; background: var(--card-bg); }
+.verse { padding: clamp(18px, 4vw, 30px); }
+.verseMeta { display: flex; justify-content: space-between; gap: 14px; color: var(--text-muted); font-size: 11px; font-weight: 700; }
+.arabic {
+  margin: 16px 0; color: var(--foreground);
+  font-family: "UthmanicHafs", "Noto Naskh Arabic", serif;
+  font-size: clamp(27px, 4vw, 39px); line-height: 2.15; text-align: right;
+}
+.indopak { font-family: var(--font-indopak), "Noto Nastaliq Urdu", serif; }
+.tajweedWords { word-spacing: .06em; }
+
+.wordAudio { display: grid; gap: 10px; margin: 16px 0; padding: 13px; border-radius: 12px; background: var(--background); }
+.wordAudio > span { display: flex; align-items: center; gap: 6px; direction: ltr; color: var(--text-muted); font-size: 10px; }
+.wordAudio > div { display: flex; flex-wrap: wrap; gap: 5px; }
+.word, .wordButton { padding: 4px 6px; color: var(--foreground); font-family: "Noto Naskh Arabic", serif; font-size: 22px; }
+.wordButton { border: 1px solid transparent; border-radius: 8px; background: transparent; cursor: pointer; }
+.wordButton:hover { border-color: var(--border); background: var(--primary-light); }
+
+.translation { padding-top: 15px; border-top: 1px solid var(--border); }
+.translation span { color: var(--text-muted); font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; }
+.translation p, .tafsir p { color: var(--text-dim); line-height: 1.75; }
+.tafsir { margin-top: 14px; padding: 13px 0 0; border-top: 1px solid var(--border); }
+.tafsir summary { color: var(--primary); font-weight: 800; cursor: pointer; }
+.verseActions { margin-top: 16px; }
+.verseActions a { display: inline-flex; align-items: center; gap: 7px; color: var(--primary); font-size: 12px; font-weight: 800; text-decoration: none; }
+
+.searchResults { display: grid; gap: 12px; padding: 20px; }
+.sectionHeading button { border: 0; color: var(--primary); background: transparent; font-weight: 800; cursor: pointer; }
+.searchResult { padding: 16px; border: 1px solid var(--border); border-radius: 13px; }
+.searchResult a { color: var(--primary); font-size: 12px; font-weight: 800; text-decoration: none; }
+.searchResult .arabic { margin: 10px 0; font-size: 25px; }
+.searchResult p:last-child { margin-bottom: 0; color: var(--text-dim); }
+
+.tajweedNote { padding: 18px; border: 1px solid rgba(198, 161, 91, .35); border-radius: 16px; background: rgba(198, 161, 91, .08); }
+.tajweedNote p { margin: 7px 0 0; color: var(--text-dim); line-height: 1.7; }
+
+@media (max-width: 820px) {
+  .controls { grid-template-columns: 1fr 1fr; }
+  .scriptTabs { grid-column: 1 / -1; }
+}
+
+@media (max-width: 560px) {
+  .hero svg { display: none; }
+  .search { align-items: stretch; flex-wrap: wrap; padding: 12px; }
+  .search input { min-height: 38px; }
+  .search button { width: 100%; }
+  .controls { grid-template-columns: 1fr; }
+  .scriptTabs { grid-column: auto; overflow-x: auto; }
+  .scriptTabs button { flex: 1 0 auto; }
+  .source a, .degraded a { width: 100%; margin-left: 0; }
+}

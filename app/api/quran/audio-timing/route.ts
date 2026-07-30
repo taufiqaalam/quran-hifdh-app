@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { quranRepository } from '@/lib/quran/repository'
+import { enforceQuranRateLimit } from '@/lib/quran/route'
 
 const RECITER_IDS: Record<string, number> = {
   alafasy: 7,
@@ -13,6 +15,13 @@ interface RawTimestamp {
   segments?: unknown
 }
 
+interface ChapterRecitationPayload {
+  audio_file?: {
+    audio_url?: unknown
+    timestamps?: unknown
+  }
+}
+
 function isSegment(value: unknown): value is [number, number, number] {
   return (
     Array.isArray(value) &&
@@ -22,6 +31,8 @@ function isSegment(value: unknown): value is [number, number, number] {
 }
 
 export async function GET(request: NextRequest) {
+  const limited = enforceQuranRateLimit(request, 'quran-audio', 60)
+  if (limited) return limited
   const reciter = request.nextUrl.searchParams.get('reciter') ?? ''
   const surah = Number(request.nextUrl.searchParams.get('surah'))
   const reciterId = RECITER_IDS[reciter]
@@ -34,22 +45,8 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const response = await fetch(
-      `https://api.quran.com/api/v4/chapter_recitations/${reciterId}/${surah}?segments=true`,
-      {
-        headers: { Accept: 'application/json' },
-        next: { revalidate: 60 * 60 * 24 },
-      },
-    )
-
-    if (!response.ok) {
-      return NextResponse.json(
-        { success: false, error: `Timing source returned ${response.status}.` },
-        { status: 502 },
-      )
-    }
-
-    const payload = await response.json()
+    const result = await quranRepository.getChapterRecitation(reciterId, surah)
+    const payload = result.data as ChapterRecitationPayload
     const audioFile = payload?.audio_file
     const timestamps = Array.isArray(audioFile?.timestamps)
       ? (audioFile.timestamps as RawTimestamp[])
@@ -80,6 +77,8 @@ export async function GET(request: NextRequest) {
       success: true,
       audioUrl: audioFile.audio_url,
       timestamps,
+      source: result.source,
+      warnings: result.warnings,
     })
   } catch {
     return NextResponse.json(

@@ -83,8 +83,18 @@ Copy `.env.example` to `.env.local` and configure the services you use.
 | `STRIPE_SECRET_KEY` | Optional/prototype | Billing endpoint |
 | `STRIPE_WEBHOOK_SECRET` | Optional/prototype | Stripe webhook validation |
 | `NEXT_PUBLIC_APP_VERSION` | Optional | Analytics release identifier |
+| `QF_CLIENT_ID` | Optional, server only | Quran Foundation Content/Search client ID |
+| `QF_CLIENT_SECRET` | Optional, server only | Quran Foundation client secret |
+| `QF_ENV` | Optional | `prelive` or `production`; defaults to `prelive` |
+| `QURAN_PRIMARY_PROVIDER` | Optional | Preferred Qur’an content provider |
+| `QURAN_FALLBACK_PROVIDER` | Optional | Integrity-checked fallback provider |
+| `QURAN_CACHE_TTL_SECONDS` | Optional | Provider cache TTL, capped at seven days |
+| `QURAN_STUDY_PROVIDER` | Optional | Allow-listed Quran MCP study adapter; disabled by default |
 
 Never commit `.env.local`, service-role keys, Stripe secrets or API keys.
+Do not add a `NEXT_PUBLIC_` prefix to OpenAI or Quran Foundation secrets.
+Quran MCP must remain disabled for commercial deployment until its production
+use and the rights for returned content have been confirmed in writing.
 
 ## Core recitation flow
 

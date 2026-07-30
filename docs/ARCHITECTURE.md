@@ -13,6 +13,8 @@ feature folders under `lib/`.
 | Home | `app/page.tsx` | Core three-step flow and sūrah library |
 | Recitation | `app/recite/` | Selection, recording, automatic checking and concise results |
 | Qur’an reader | `app/surah/[id]/` | Arabic, transliteration, meaning and reciter audio |
+| Advanced reader | `app/read/` | Sūrah, juz, page, hizb and rub navigation, search, scripts and visual Tajweed mode |
+| Qur’an provider layer | `lib/quran/` | Quran Foundation server integration, local fallback, validation and rate limiting |
 | Noor | `components/teacher/`, `lib/teacher/` | Contextual companion state and guidance |
 | Accounts | `app/auth/`, `app/account/`, `lib/supabase/` | Anonymous and cloud account flows |
 | Family/madrasah | `app/family/`, `app/madrasah/` | Multi-profile and institutional prototypes |
@@ -49,9 +51,22 @@ without claiming exact timing.
 
 ## Qur’an integrity
 
-- Qur’an Arabic is loaded only from `public/quran`.
-- Indo-Pak text is used for display.
-- Canonical Uthmani text is used for textual comparison.
+- Qur’an Arabic comes from Quran Foundation when configured and from the
+  integrity-checked `public/quran` corpus in fallback mode.
+- When Quran Foundation credentials are configured, browser requests are proxied
+  through `app/api/quran/`; credentials and tokens never reach client code.
+- Quran Foundation is the preferred online provider. The bundled local corpus
+  remains the fallback for reading and recitation.
+- Optional Quran MCP morphology, paradigm, concordance and metadata calls are
+  isolated in an allow-listed server adapter. The adapter first retrieves the
+  required grounding rules and remains disabled unless production use and
+  returned-content rights are approved.
+- Quran Foundation Content calls use a `content`-scope token; Search calls use a
+  separately cached `search`-scope token as required by the official APIs.
+- The reader offers QPC Hafs/Uthmani and Indo-Pak display scripts.
+- Canonical Uthmani text is used for deterministic textual comparison.
+- Official QCF V4 Tajweed rendering is a visual aid only; it is not an
+  assessment of the user’s recitation.
 - Language models may phrase guidance but must not create or alter Qur’anic text.
 - Tajwīd and pronunciation are outside the current text-only comparison scope.
 

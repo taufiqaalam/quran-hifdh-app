@@ -151,7 +151,7 @@ export default function FloatingNoor() {
       const introduced = localStorage.getItem('quran-noor-introduced')
       setLiveGuidance(null)
       setExpanded(false)
-      if (!introduced) {
+      if (!introduced && pathname === '/') {
         setExpanded(true)
         localStorage.setItem('quran-noor-introduced', 'true')
       }
@@ -215,9 +215,23 @@ export default function FloatingNoor() {
     )
   }
 
+  if (pathname !== '/' && !expanded) {
+    return (
+      <button
+        type="button"
+        className={styles.compactButton}
+        onClick={() => setExpanded(true)}
+        aria-label={`Open Noor: ${guidance.collapsedHint}`}
+      >
+        <span aria-hidden="true">ن</span>
+        Ask Noor
+      </button>
+    )
+  }
+
   return (
     <aside
-      className={`${styles.companion} ${expanded ? styles.expanded : ''}`}
+      className={`${styles.companion} ${expanded ? styles.expanded : ''} ${pathname === '/' ? '' : styles.compact}`}
       aria-label="Noor, your floating Hifdh companion"
     >
       {expanded && (

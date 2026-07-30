@@ -75,13 +75,13 @@ export default function SurahPage() {
                   {ayah.ayahNumber}
                 </div>
                 <div style={{ flex: 1 }}>
-                  <div className="quran-text" lang="ar" style={{ fontSize: 29, marginBottom: 10, direction: 'rtl', textAlign: 'right', lineHeight: 2.1 }}>
+                  <div className="quran-text" lang="ar" dir="rtl" translate="no" style={{ fontSize: 29, marginBottom: 10, textAlign: 'right', lineHeight: 2.1 }}>
                     {ayah.textIndopak}
                   </div>
                   <div style={{ fontSize: 13, color: 'var(--primary)', fontWeight: 600, lineHeight: 1.7, marginBottom: 4 }}>
                     {ayah.textTransliteration}
                   </div>
-                  <div style={{ fontSize: 13, color: '#6b7280', lineHeight: 1.65 }}>{ayah.textEn}</div>
+                  <div translate="no" style={{ fontSize: 13, color: '#6b7280', lineHeight: 1.65 }}>{ayah.textEn}</div>
                 </div>
               </div>
             </Link>
@@ -97,6 +97,7 @@ export default function SurahPage() {
         The verified Uthmani edition remains stored as a fallback. English meaning is
         {' '}{QURAN_SOURCES.translationName}. Transliteration is a reading aid and should
         not replace learning pronunciation with a qualified Qur’an teacher.
+        {' '}<Link href="/sources" style={{ color: 'inherit', fontWeight: 700 }}>View sources.</Link>
       </div>
     </div>
   )

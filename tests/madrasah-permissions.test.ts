@@ -3,7 +3,7 @@ import test from 'node:test'
 import { canCreateAssignments, canReview, canViewClass } from '../lib/madrasah/store.ts'
 import type { OrgMember, OrgRole } from '../lib/madrasah/types.ts'
 
-function member(role: OrgRole, id = role): OrgMember {
+function member(role: OrgRole, id: string = role): OrgMember {
   return {
     id,
     organisationId: 'org-1',

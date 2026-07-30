@@ -13,6 +13,7 @@
 
 import metadataPayload from '@/public/quran/meta.json'
 import { stripLeadingBasmala } from '@/lib/recitation/compare'
+import type { QuranChapter, QuranVerse } from '@/lib/quran/types'
 
 export interface Ayah {
   id: number
@@ -42,10 +43,10 @@ export interface Surah extends SurahMeta {
 }
 
 export const QURAN_SOURCES = {
-  provider: 'Quran.Foundation',
-  providerUrl: 'https://api-docs.quran.com/docs/tutorials/fonts/font-rendering/',
-  arabicEdition: 'Indo-Pak Nastaleeq',
-  arabicField: 'text_indopak',
+  provider: 'Quran Foundation / Quran.com',
+  providerUrl: 'https://api-docs.quran.foundation/',
+  arabicEdition: 'QPC Hafs, Uthmani and Indo-Pak',
+  arabicField: 'text_qpc_hafs, text_uthmani and text_indopak',
   fallbackArabicProvider: 'Al Quran Cloud',
   fallbackArabicEdition: 'quran-uthmani',
   transliterationEdition: 'en.transliteration',
@@ -65,9 +66,35 @@ export function getComparisonText(ayah: Ayah): string {
 }
 
 const cachedSurahs = new Map<number, Surah>()
+let cachedMetadata: SurahMeta[] | null = null
 
 export async function getAllSurahs(): Promise<SurahMeta[]> {
-  return metadataPayload.surahs as SurahMeta[]
+  if (cachedMetadata) return cachedMetadata
+  try {
+    const response = await fetch('/api/quran/chapters')
+    if (!response.ok) throw new Error('Online chapter metadata is unavailable.')
+    const payload = await response.json() as {
+      success?: boolean
+      data?: QuranChapter[]
+    }
+    if (!payload.success || !Array.isArray(payload.data) || payload.data.length !== 114) {
+      throw new Error('Online chapter metadata is incomplete.')
+    }
+    cachedMetadata = payload.data.map(chapter => ({
+      id: chapter.id,
+      nameAr: chapter.nameArabic,
+      nameEn: chapter.nameSimple,
+      nameTrans: chapter.nameTranslated,
+      revelationType: chapter.revelationPlace === 'madinah' ? 'Medinan' : 'Meccan',
+      ayahCount: chapter.versesCount,
+      pageStart: chapter.pageStart,
+      pageEnd: chapter.pageEnd,
+    }))
+    return cachedMetadata
+  } catch {
+    cachedMetadata = metadataPayload.surahs as SurahMeta[]
+    return cachedMetadata
+  }
 }
 
 export async function getSurah(id: number): Promise<Surah | null> {
@@ -76,15 +103,49 @@ export async function getSurah(id: number): Promise<Surah | null> {
   const cached = cachedSurahs.get(id)
   if (cached) return cached
 
-  const response = await fetch(`/quran/surahs/${id}.json`)
-  if (response.status === 404) return null
-  if (!response.ok) {
-    throw new Error(`Unable to load Surah ${id} (${response.status})`)
+  try {
+    const [metadata, response] = await Promise.all([
+      getAllSurahs(),
+      fetch(`/api/quran/verses?chapter=${id}&translations=131&words=true`),
+    ])
+    if (!response.ok) throw new Error(`Online Surah ${id} is unavailable.`)
+    const payload = await response.json() as {
+      success?: boolean
+      data?: QuranVerse[]
+    }
+    const meta = metadata.find(chapter => chapter.id === id)
+    if (!payload.success || !meta || !Array.isArray(payload.data)) {
+      throw new Error(`Online Surah ${id} is incomplete.`)
+    }
+    const surah: Surah = {
+      ...meta,
+      ayat: payload.data.map(verse => ({
+        id: verse.id,
+        surahId: verse.chapterId,
+        ayahNumber: verse.verseNumber,
+        textAr: verse.textUthmani || verse.textQpcHafs,
+        textIndopak: verse.textIndopak || verse.textQpcHafs || verse.textUthmani,
+        textEn: verse.translations[0]?.text ?? '',
+        textTransliteration: verse.transliteration,
+        juz: verse.juzNumber,
+        page: verse.pageNumber,
+      })),
+    }
+    if (surah.ayat.length !== meta.ayahCount) {
+      throw new Error(`Online Surah ${id} has an unexpected ayah count.`)
+    }
+    cachedSurahs.set(id, surah)
+    return surah
+  } catch {
+    const response = await fetch(`/quran/surahs/${id}.json`)
+    if (response.status === 404) return null
+    if (!response.ok) {
+      throw new Error(`Unable to load Surah ${id} (${response.status})`)
+    }
+    const surah = await response.json() as Surah
+    cachedSurahs.set(id, surah)
+    return surah
   }
-
-  const surah = await response.json() as Surah
-  cachedSurahs.set(id, surah)
-  return surah
 }
 
 export async function getAyah(

@@ -23,6 +23,9 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={indoPak.variable}>
+      <head>
+        <meta name="google" content="notranslate" />
+      </head>
       <body>
         <AuthProvider>
           <ClientLayout>{children}</ClientLayout>

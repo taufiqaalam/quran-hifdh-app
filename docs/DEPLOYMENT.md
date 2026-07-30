@@ -13,6 +13,35 @@ Minimum configuration for recitation feedback:
 OPENAI_API_KEY=...
 ```
 
+Quran Foundation prelive/production integration:
+
+```text
+QF_CLIENT_ID=...
+QF_CLIENT_SECRET=...
+QF_ENV=prelive
+QURAN_PRIMARY_PROVIDER=quran-foundation
+QURAN_FALLBACK_PROVIDER=local
+QURAN_CACHE_TTL_SECONDS=3600
+```
+
+`QF_CLIENT_SECRET` is server-only and must never use a `NEXT_PUBLIC_` prefix.
+Confirm the commercial licence, allowed resources, rate limits, attribution and
+cache retention with Quran Foundation before enabling production credentials.
+Without credentials, the application intentionally enters integrity-checked local
+fallback mode.
+
+Optional Quran MCP study adapter:
+
+```text
+QURAN_STUDY_PROVIDER=disabled
+QURAN_MCP_URL=https://mcp.quran.ai/
+```
+
+Keep this disabled unless Quran MCP production use and the rights for every
+returned translation, tafsir or morphology dataset have been confirmed for the
+deployment. The application restricts calls to the official HTTPS host and to
+four read-only study tools.
+
 Optional cloud-account configuration:
 
 ```env
