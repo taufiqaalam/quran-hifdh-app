@@ -25,8 +25,10 @@ export interface QuranWord {
   location: string
   verseKey: string
   textUthmani: string
+  textUthmaniSimple: string
   textQpcHafs: string
   textIndopak: string
+  textImlaei: string
   textTajweed: string
   qcfCode: string
   charType: string
@@ -63,8 +65,10 @@ export interface QuranVerse {
   rukuNumber: number | null
   manzilNumber: number | null
   textUthmani: string
+  textUthmaniSimple: string
   textQpcHafs: string
   textIndopak: string
+  textImlaei: string
   textTajweed: string
   transliteration: string
   words: QuranWord[]

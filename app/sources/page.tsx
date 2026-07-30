@@ -89,8 +89,8 @@ export default function SourcesPage() {
         </p>
       </section>
 
-      <Link href="/read" style={{ color: 'var(--primary)', fontWeight: 800 }}>
-        ← Return to the reader
+      <Link href="/recite" style={{ color: 'var(--primary)', fontWeight: 800 }}>
+        ← Return to the Hifdh workspace
       </Link>
     </div>
   )

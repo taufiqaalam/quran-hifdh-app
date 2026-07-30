@@ -4,82 +4,82 @@ import styles from './how-it-works.module.css'
 const QUICK_START = [
   {
     number: '01',
-    title: 'Choose',
-    copy: 'Open any sūrah and select one āyah, a range, or the whole sūrah.',
+    title: 'Choose once',
+    copy: 'Select your sūrah, āyah and preferred Arabic style in the Hifdh workspace.',
   },
   {
     number: '02',
-    title: 'Listen',
-    copy: 'Hear a trusted reciter while following the Arabic, transliteration and meaning.',
+    title: 'Listen and follow',
+    copy: 'Hear your chosen reciter with optional transliteration, translation or Tajweed word help.',
   },
   {
     number: '03',
-    title: 'Recite',
-    copy: 'Record your recitation and receive automatic text-based feedback when you stop.',
+    title: 'Record and improve',
+    copy: 'Record on the same screen and receive automatic text-based feedback when you stop.',
   },
 ]
 
 const GUIDES = [
   {
-    id: 'browse',
+    id: 'workspace',
     number: '01',
-    eyebrow: 'Find your passage',
-    title: 'Browse the Qur’an',
+    eyebrow: 'Everything together',
+    title: 'Open the Hifdh workspace',
     summary:
-      'The home page gives you direct access to every sūrah without asking you to set up a lesson or learning plan.',
+      'AyahNest no longer separates reading and recording. The complete practice flow stays on one screen.',
     steps: [
-      'Go to Home and scroll to the Qur’an library.',
-      'Search by sūrah name or number, or browse the complete list.',
-      'Open a sūrah to see clear Indo-Pak Arabic, English transliteration and meaning.',
-      'Use transliteration only as a reading aid and continue learning pronunciation with a qualified teacher.',
+      'Select Start Hifdh from the header or choose a sūrah from Home.',
+      'Choose one āyah, a range, or the complete sūrah.',
+      'Change the sūrah or āyah at any time using the controls at the top.',
+      'Your Arabic text, audio, reading support and microphone remain together.',
     ],
-    action: { href: '/', label: 'Browse all sūrahs' },
+    action: { href: '/recite', label: 'Open the Hifdh workspace' },
   },
   {
-    id: 'listen',
+    id: 'reading-view',
     number: '02',
-    eyebrow: 'Listen and follow',
-    title: 'Hear a trusted reciter',
+    eyebrow: 'A view that suits you',
+    title: 'Choose the Arabic and reading support',
     summary:
-      'Listening first helps you become familiar with the flow of the passage before recording yourself.',
+      'Keep the interface calm by choosing the display you need from two clear dropdowns.',
     steps: [
-      'Open a sūrah and find the Listen section.',
-      'Choose an available reciter.',
-      'Press Play and follow the current passage on screen.',
-      'Pause, go back or repeat the recitation as often as you need.',
+      'Open Arabic style and choose Uthmani, Madani QPC, Indo-Pak, Easy Arabic or Tajweed.',
+      'These are script and Mushaf styles for the Hafs transmission—not separate dialects.',
+      'Open Reading support to show both transliteration and translation, either one, or Arabic only.',
+      'Your choices are remembered for the next visit.',
     ],
-    action: { href: '/surah/78', label: 'Try the audio player' },
+    action: { href: '/recite?surah=78&ayah=1', label: 'Choose a reading view' },
   },
   {
-    id: 'recite',
+    id: 'tajweed',
     number: '03',
-    eyebrow: 'Practise your way',
-    title: 'Record your recitation',
+    eyebrow: 'Colours with purpose',
+    title: 'Use Tajweed and word pronunciation',
     summary:
-      'Recitation Studio supports a single āyah, a continuous range, or a complete sūrah.',
+      'Word pronunciation is built into Tajweed mode so it does not appear as a separate, confusing feature.',
     steps: [
-      'Open Recite and choose your sūrah.',
-      'Select Single Āyah, Range or Whole Sūrah.',
-      'For a range, choose both the first and last āyah.',
-      'Press the microphone, allow microphone access, and recite clearly.',
-      'Press Stop when you finish. Checking begins automatically—there is no separate transcribe button.',
+      'Choose Tajweed colours + word audio from Arabic style.',
+      'Supported rules such as madd, ghunnah, qalqalah, ikhfa and idgham appear in colour.',
+      'Tap a coloured Arabic word to hear it with the reciter selected in the audio player.',
+      'Open What do the colours mean? for a short explanation.',
+      'The colours and word audio support learning; they do not assess your own makhārij.',
     ],
-    action: { href: '/recite', label: 'Open Recitation Studio' },
+    action: { href: '/recite?surah=1&ayah=1', label: 'Try Tajweed mode' },
   },
   {
-    id: 'results',
+    id: 'record',
     number: '04',
-    eyebrow: 'Clear feedback',
-    title: 'Understand your result',
+    eyebrow: 'Practise without navigating away',
+    title: 'Listen, record and check',
     summary:
-      'The app compares the Arabic transcript of your recording with the selected Qur’an passage.',
+      'The selected reciter and microphone are directly below the same Qur’an passage.',
     steps: [
-      'Wait briefly after stopping while the recording is transcribed and checked.',
-      'See the overall textual match and the specific āyah that needs attention.',
-      'Review only the words that were missed, added or heard differently.',
-      'Listen once more, then choose Try again when you are ready.',
+      'Choose a reciter and press Play if you want to listen first.',
+      'Press the microphone once, allow access and recite from memory.',
+      'Press again to stop; transcription and checking begin automatically.',
+      'Review the textual match, retry, or continue to the next āyah.',
     ],
-    action: { href: '/recite', label: 'Practise a passage' },
+    action: { href: '/recite', label: 'Begin a Hifdh session' },
   },
   {
     id: 'noor',
@@ -123,12 +123,12 @@ export default function HowItWorksPage() {
           <p className={styles.eyebrow}>How AyahNest works</p>
           <h1>Listen. Recite. Remember.</h1>
           <p>
-            AyahNest keeps Qur’an practice simple: choose a passage, hear it
-            clearly, recite it, and understand what to practise next.
+            One calm Hifdh workspace brings the Qur’an text, reading support,
+            trusted audio, Tajweed word help and recording together.
           </p>
           <div className={styles.heroActions}>
-            <Link href="/recite">Start reciting</Link>
-            <Link href="/" className={styles.secondaryAction}>Browse the Qur’an</Link>
+            <Link href="/recite">Start Hifdh</Link>
+            <Link href="/" className={styles.secondaryAction}>Choose a sūrah</Link>
           </div>
         </div>
         <div className={styles.noorSeal} aria-label="Noor, your Qur’an companion">
@@ -213,10 +213,10 @@ export default function HowItWorksPage() {
       <section className={styles.finalCta}>
         <p className={styles.eyebrow}>Ready when you are</p>
         <h2>Begin with one passage.</h2>
-        <p>Choose the amount that feels comfortable and let Noor guide the next step.</p>
+        <p>Listen, follow, record and improve without leaving your Hifdh workspace.</p>
         <div>
-          <Link href="/recite">Start reciting</Link>
-          <Link href="/">Browse the Qur’an</Link>
+          <Link href="/recite">Start Hifdh</Link>
+          <Link href="/">Choose a sūrah</Link>
         </div>
       </section>
     </div>

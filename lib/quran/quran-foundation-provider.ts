@@ -89,8 +89,10 @@ function wordFrom(value: unknown): QuranWord {
     location: stringValue(item.location),
     verseKey: stringValue(item.verse_key),
     textUthmani: stringValue(item.text_uthmani),
+    textUthmaniSimple: stringValue(item.text_uthmani_simple),
     textQpcHafs: stringValue(item.text_qpc_hafs),
     textIndopak: stringValue(item.text_indopak),
+    textImlaei: stringValue(item.text_imlaei),
     textTajweed: stringValue(item.text_uthmani_tajweed),
     qcfCode: stringValue(item.code_v2),
     charType: stringValue(item.char_type_name),
@@ -122,8 +124,10 @@ function verseFrom(value: unknown): QuranVerse {
     manzilNumber:
       item.manzil_number == null ? null : numberValue(item.manzil_number),
     textUthmani: stringValue(item.text_uthmani),
+    textUthmaniSimple: stringValue(item.text_uthmani_simple),
     textQpcHafs: stringValue(item.text_qpc_hafs),
     textIndopak: stringValue(item.text_indopak),
+    textImlaei: stringValue(item.text_imlaei),
     textTajweed: stringValue(item.text_uthmani_tajweed),
     transliteration: words.map(word => word.transliteration).filter(Boolean).join(' '),
     words,
@@ -151,9 +155,9 @@ function verseQuery(query: QuranVerseQuery): URLSearchParams {
     language: 'en',
     words: query.includeWords === false ? 'false' : 'true',
     fields:
-      'chapter_id,text_uthmani,text_qpc_hafs,text_indopak,text_uthmani_tajweed,page_number,juz_number,hizb_number,rub_el_hizb_number,ruku_number,manzil_number',
+      'chapter_id,text_uthmani,text_uthmani_simple,text_qpc_hafs,text_indopak,text_imlaei,text_uthmani_tajweed,page_number,juz_number,hizb_number,rub_el_hizb_number,ruku_number,manzil_number',
     word_fields:
-      'verse_id,chapter_id,verse_key,location,char_type_name,text_uthmani,text_qpc_hafs,text_indopak,text_uthmani_tajweed,code_v2,page_number,line_number,audio_url',
+      'verse_id,chapter_id,verse_key,location,char_type_name,text_uthmani,text_uthmani_simple,text_qpc_hafs,text_indopak,text_imlaei,text_uthmani_tajweed,code_v2,page_number,line_number,audio_url',
     per_page: '300',
   })
   if (query.translationIds?.length) {

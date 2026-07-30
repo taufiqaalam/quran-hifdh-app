@@ -82,7 +82,7 @@ export default function Dashboard() {
         <div className={styles.sectionHeading}>
           <div>
             <p className={styles.eyebrow}>Simple by design</p>
-            <h2 id="core-flow-heading">Read, listen, then recite</h2>
+            <h2 id="core-flow-heading">One workspace for your Hifdh</h2>
           </div>
           <p className={styles.sectionIntro}>
             Everything you need for a focused practice session—without the clutter.
@@ -90,22 +90,22 @@ export default function Dashboard() {
         </div>
 
         <div className={styles.flowGrid}>
-          <Link href="#surah-library-heading" className={styles.flowCard}>
+          <Link href="/recite" className={styles.flowCard}>
             <span><BookOpenText size={21} aria-hidden="true" /></span>
             <small>Step 1</small>
-            <strong>Choose a sūrah</strong>
-            <p>Browse all 114 sūrahs with clear Indo-Pak Arabic, transliteration and meaning.</p>
+            <strong>Choose your passage</strong>
+            <p>Select a sūrah and āyah without leaving the Hifdh workspace.</p>
           </Link>
-          <Link href="/surah/78" className={styles.flowCard}>
+          <Link href="/recite?surah=78&ayah=1" className={styles.flowCard}>
             <span><Headphones size={21} aria-hidden="true" /></span>
             <small>Step 2</small>
-            <strong>Listen and follow</strong>
-            <p>Hear a trusted reciter and follow the passage before you practise.</p>
+            <strong>Listen with support</strong>
+            <p>Choose the Arabic style, translation, transliteration or Tajweed word audio.</p>
           </Link>
           <Link href="/recite" className={`${styles.flowCard} ${styles.flowCardPrimary}`}>
             <span><Mic size={21} aria-hidden="true" /></span>
             <small>Step 3</small>
-            <strong>Recite and check</strong>
+            <strong>Record and check</strong>
             <p>Record one āyah, a range or a whole sūrah and receive simple textual feedback.</p>
           </Link>
         </div>
@@ -113,7 +113,7 @@ export default function Dashboard() {
         <div className={styles.flowAction}>
           <Link href="/recite">
             <Mic size={17} aria-hidden="true" />
-            Open Recitation Studio
+            Open Hifdh workspace
           </Link>
           <Link href="/how-it-works">
             View the simple guide <span aria-hidden="true">→</span>
@@ -126,7 +126,7 @@ export default function Dashboard() {
           <div>
             <p className={styles.eyebrow}>Qur’an library</p>
             <h2 id="surah-library-heading">Choose a sūrah</h2>
-            <p>Read the Indo-Pak Arabic, transliteration and English meaning together.</p>
+            <p>Choose any sūrah and begin in the same listening and recording workspace.</p>
           </div>
           <label className={styles.searchBox}>
             <span className="sr-only">Search surahs</span>
@@ -141,7 +141,11 @@ export default function Dashboard() {
 
         <div className={styles.surahGrid}>
           {filteredSurahs.map(surah => (
-            <Link key={surah.id} href={`/surah/${surah.id}`} className={styles.surahCard}>
+            <Link
+              key={surah.id}
+              href={`/recite?surah=${surah.id}&ayah=1`}
+              className={styles.surahCard}
+            >
               <span className={styles.surahNumber}>{surah.id}</span>
               <span className={styles.surahNames}>
                 <strong>{surah.nameEn}</strong>

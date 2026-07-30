@@ -1,12 +1,18 @@
 'use client'
 
-import { Suspense, useEffect, useState, useRef, useCallback } from 'react'
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { useSearchParams } from 'next/navigation'
 import {
   getAllSurahs,
   getComparisonText,
   getSurah,
-  QURAN_SOURCES,
   type SurahMeta,
   type Ayah,
 } from '@/lib/quran-data'
@@ -19,19 +25,21 @@ import {
 import { saveAyahProgress, addSession } from '@/lib/store'
 import { recordReview } from '@/lib/review/store'
 import { trackEvent } from '@/lib/analytics/events'
-import VirtualTeacher from '@/components/teacher/VirtualTeacher'
-import QuranAudioPlayer from '@/components/quran/QuranAudioPlayer'
+import InteractiveAyah, {
+  type QuranScriptStyle,
+} from '@/components/quran/InteractiveAyah'
+import QuranAudioPlayer, {
+  QURAN_RECITER_KEY,
+  type ReciterId,
+} from '@/components/quran/QuranAudioPlayer'
+import type { QuranContentResult, QuranVerse } from '@/lib/quran/types'
 import {
   ArrowRight,
-  BookOpen,
-  CheckCircle2,
-  FileCheck2,
   Mic,
   Play,
   RotateCcw,
   Square,
 } from 'lucide-react'
-import type { TeacherState } from '@/lib/teacher/types'
 import Link from 'next/link'
 import styles from './recite.module.css'
 
@@ -55,6 +63,12 @@ interface Feedback {
 }
 
 type SelectionMode = 'single' | 'range' | 'surah'
+type ReadingSupport = 'both' | 'translation' | 'transliteration' | 'none'
+
+interface QuranApiPayload extends QuranContentResult<QuranVerse[]> {
+  success: boolean
+  error?: string
+}
 
 function ReciteContent() {
   const searchParams = useSearchParams()
@@ -72,7 +86,15 @@ function ReciteContent() {
   )
   const [surahs, setSurahs] = useState<SurahMeta[]>([])
   const [selectedAyat, setSelectedAyat] = useState<Ayah[]>([])
+  const [officialVerses, setOfficialVerses] = useState<QuranVerse[]>([])
   const [selectionLoading, setSelectionLoading] = useState(true)
+  const [quranContentLoading, setQuranContentLoading] = useState(true)
+  const [quranContentWarning, setQuranContentWarning] = useState('')
+  const [scriptStyle, setScriptStyle] =
+    useState<QuranScriptStyle>('uthmani')
+  const [readingSupport, setReadingSupport] =
+    useState<ReadingSupport>('both')
+  const [reciter, setReciter] = useState<ReciterId>('alafasy')
   const [recording, setRecording] = useState(false)
   const [transcribing, setTranscribing] = useState(false)
   const [verifying, setVerifying] = useState(false)
@@ -110,6 +132,41 @@ function ReciteContent() {
     getAllSurahs().then(setSurahs)
   }, [])
 
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const savedReciter = localStorage.getItem(QURAN_RECITER_KEY)
+      if (['alafasy', 'abdul-basit', 'husary'].includes(savedReciter ?? '')) {
+        setReciter(savedReciter as ReciterId)
+      }
+
+      const savedView = localStorage.getItem('ayahnest-hifdh-view')
+      if (!savedView) return
+      try {
+        const preferences = JSON.parse(savedView) as {
+          scriptStyle?: QuranScriptStyle
+          readingSupport?: ReadingSupport
+        }
+        if (
+          ['uthmani', 'qpc', 'indopak', 'imlaei', 'tajweed'].includes(
+            preferences.scriptStyle ?? '',
+          )
+        ) {
+          setScriptStyle(preferences.scriptStyle as QuranScriptStyle)
+        }
+        if (
+          ['both', 'translation', 'transliteration', 'none'].includes(
+            preferences.readingSupport ?? '',
+          )
+        ) {
+          setReadingSupport(preferences.readingSupport as ReadingSupport)
+        }
+      } catch {
+        localStorage.removeItem('ayahnest-hifdh-view')
+      }
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [])
+
   const ayahCount = (surahs.find(s => s.id === parseInt(selectedSurah))?.ayahCount) || 0
   const selectedSurahMeta = surahs.find(s => s.id === parseInt(selectedSurah))
   const rangeStart = selectionMode === 'surah' ? 1 : parseInt(selectedAyah)
@@ -126,6 +183,64 @@ function ReciteContent() {
       : `Ayat ${rangeStart}–${rangeEnd}`
   const processing = transcribing || verifying
   const attemptLocked = recording || processing
+  const selectedOfficialVerses = useMemo(() => {
+    const byNumber = new Map(
+      officialVerses.map(verse => [verse.verseNumber, verse]),
+    )
+    return selectedAyat
+      .map(ayah => byNumber.get(ayah.ayahNumber))
+      .filter((verse): verse is QuranVerse => Boolean(verse))
+  }, [officialVerses, selectedAyat])
+
+  function saveViewPreferences(
+    nextScript: QuranScriptStyle,
+    nextSupport: ReadingSupport,
+  ) {
+    localStorage.setItem(
+      'ayahnest-hifdh-view',
+      JSON.stringify({
+        scriptStyle: nextScript,
+        readingSupport: nextSupport,
+      }),
+    )
+  }
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const frame = requestAnimationFrame(() => {
+      setQuranContentLoading(true)
+      setQuranContentWarning('')
+      fetch(
+        `/api/quran/verses?chapter=${selectedSurah}&words=true&translations=131&mushaf=19`,
+        { signal: controller.signal },
+      )
+        .then(async response => {
+          const payload = (await response.json()) as QuranApiPayload
+          if (!response.ok || !payload.success) {
+            throw new Error(payload.error || 'Official Qur’an content is unavailable.')
+          }
+          setOfficialVerses(payload.data)
+          setQuranContentWarning(payload.warnings[0] ?? '')
+        })
+        .catch(loadError => {
+          if (loadError instanceof DOMException && loadError.name === 'AbortError') {
+            return
+          }
+          setOfficialVerses([])
+          setQuranContentWarning(
+            'Using the verified local text while the enhanced reading view is unavailable.',
+          )
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setQuranContentLoading(false)
+        })
+    })
+
+    return () => {
+      cancelAnimationFrame(frame)
+      controller.abort()
+    }
+  }, [selectedSurah])
 
   useEffect(() => {
     if (ayahCount === 0) return
@@ -224,21 +339,6 @@ function ReciteContent() {
     })
     clearAttempt()
   }
-
-  // Derive teacher state
-  const teacherState: TeacherState = sessionComplete
-    ? 'session_complete'
-    : verifying || transcribing
-    ? 'processing'
-    : recording
-    ? 'listening'
-    : feedback && feedback.accuracy >= 80
-    ? 'correct'
-    : feedback && feedback.accuracy >= 50
-    ? 'minor_mistakes'
-    : feedback
-    ? 'needs_practice'
-    : 'ready_to_begin'
 
   // Audio level meter
   const updateLevel = useCallback(function tick() {
@@ -439,68 +539,32 @@ function ReciteContent() {
 
   return (
     <div className={styles.recitePage}>
-      <Link href={`/surah/${selectedSurah}`} className={styles.backLink}>
-        ← Back to Surah
-      </Link>
-
       <header className={styles.pageHeading}>
-        <p>Guided recitation</p>
-        <h1>Recite and check your recall</h1>
-        <span>Select one āyah, a range, or the complete sūrah.</span>
+        <p>Your Hifdh workspace</p>
+        <h1>Listen, follow and recite—in one place</h1>
+        <span>
+          Choose your passage once. Reading help, trusted audio, recording and
+          feedback stay together below.
+        </span>
       </header>
-
-      <VirtualTeacher
-        variant="studio"
-        className={styles.noorGuide}
-        state={teacherState}
-        noAnimation={recording}
-        contextOverride={{
-          streak: 0,
-          lastSurahId: parseInt(selectedSurah),
-          lastAyahNumber: rangeStart,
-          lastAccuracy: feedback?.accuracy ?? null,
-          ayatCompletedToday: sessionAyatCount,
-          weakAyahCount: 0,
-        }}
-      />
 
       <section className={styles.selectionCard} aria-labelledby="selection-heading">
         <div className={styles.selectionHeading}>
           <div>
-            <span>Step 1</span>
-            <h2 id="selection-heading">Choose what you will recite</h2>
+            <span>Current passage</span>
+            <h2 id="selection-heading">
+              {selectedSurahMeta?.nameEn ?? 'Choose a sūrah'} · {selectionLabel}
+            </h2>
           </div>
-          <strong>{selectionLabel}</strong>
+          <strong>Hifdh mode</strong>
         </div>
 
-        <div className={styles.modePicker} role="group" aria-label="Recitation selection mode">
-          {([
-            ['single', 'Single āyah'],
-            ['range', 'Ayah range'],
-            ['surah', 'Whole sūrah'],
-          ] as const).map(([mode, label]) => (
-            <button
-              key={mode}
-              type="button"
-              className={selectionMode === mode ? styles.activeMode : ''}
-              disabled={attemptLocked}
-              onClick={() => {
-                setSelectionLoading(true)
-                setSelectionMode(mode)
-                if (mode === 'single') setAyahTo(selectedAyah)
-                clearAttempt()
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        <div className={styles.selectGrid}>
+        <div className={styles.workspaceControls}>
           <label>
             <span>Sūrah</span>
             <select
               value={selectedSurah}
+              aria-label="Choose a sūrah"
               disabled={attemptLocked}
               onChange={event => {
                 setSelectionLoading(true)
@@ -518,11 +582,32 @@ function ReciteContent() {
             </select>
           </label>
 
+          <label>
+            <span>Practice</span>
+            <select
+              value={selectionMode}
+              aria-label="Choose practice size"
+              disabled={attemptLocked}
+              onChange={event => {
+                const nextMode = event.target.value as SelectionMode
+                setSelectionLoading(true)
+                setSelectionMode(nextMode)
+                if (nextMode === 'single') setAyahTo(selectedAyah)
+                clearAttempt()
+              }}
+            >
+              <option value="single">One āyah</option>
+              <option value="range">Āyah range</option>
+              <option value="surah">Whole sūrah</option>
+            </select>
+          </label>
+
           {selectionMode !== 'surah' && (
             <label>
               <span>{selectionMode === 'range' ? 'From āyah' : 'Āyah'}</span>
               <select
                 value={selectedAyah}
+                aria-label={selectionMode === 'range' ? 'Choose starting āyah' : 'Choose an āyah'}
                 disabled={attemptLocked}
                 onChange={event => {
                   setSelectionLoading(true)
@@ -546,6 +631,7 @@ function ReciteContent() {
               <span>To āyah</span>
               <select
                 value={ayahTo}
+                aria-label="Choose ending āyah"
                 disabled={attemptLocked}
                 onChange={event => {
                   setSelectionLoading(true)
@@ -562,11 +648,56 @@ function ReciteContent() {
               </select>
             </label>
           )}
+
+          <label>
+            <span>Arabic style</span>
+            <select
+              value={scriptStyle}
+              aria-label="Choose Arabic style"
+              disabled={attemptLocked}
+              onChange={event => {
+                const nextScript = event.target.value as QuranScriptStyle
+                setScriptStyle(nextScript)
+                saveViewPreferences(nextScript, readingSupport)
+              }}
+            >
+              <option value="uthmani">Uthmani · Hafs</option>
+              <option value="qpc">Madani QPC · Hafs</option>
+              <option value="indopak">Indo-Pak · Hafs</option>
+              <option value="imlaei">Easy Arabic · Imlaei</option>
+              <option value="tajweed">Tajweed colours + word audio</option>
+            </select>
+          </label>
+
+          <label>
+            <span>Reading support</span>
+            <select
+              value={readingSupport}
+              aria-label="Choose reading support"
+              disabled={attemptLocked}
+              onChange={event => {
+                const nextSupport = event.target.value as ReadingSupport
+                setReadingSupport(nextSupport)
+                saveViewPreferences(scriptStyle, nextSupport)
+              }}
+            >
+              <option value="both">Transliteration + translation</option>
+              <option value="translation">Translation only</option>
+              <option value="transliteration">Transliteration only</option>
+              <option value="none">Arabic only</option>
+            </select>
+          </label>
         </div>
+
+        <p className={styles.scriptNote}>
+          These are verified Arabic scripts and Mushaf styles—not different
+          “dialects.” The current recitation is the Hafs transmission. Additional
+          qirāʾāt will only be added when an official source supplies matching
+          text and audio.
+        </p>
       </section>
 
-      {/* Selected Quran text */}
-      {selectionLoading ? (
+      {selectionLoading || quranContentLoading ? (
         <section className={styles.quranPanel} aria-live="polite">
           <p className={styles.readingAid}>Preparing the selected Qur’an passage…</p>
         </section>
@@ -578,7 +709,10 @@ function ReciteContent() {
               <strong>{selectionLabel}</strong>
             </div>
             <div className={styles.quranPanelActions}>
-              <a href="#recording-studio-heading">Record this passage <span aria-hidden="true">↓</span></a>
+              <a href="#recording-studio-heading">
+                <Mic size={14} aria-hidden="true" />
+                Record from memory
+              </a>
               <span className={`${styles.surahTitleArabic} quran-text`} lang="ar" dir="rtl">
                 {selectedSurahMeta?.nameAr}
               </span>
@@ -586,62 +720,100 @@ function ReciteContent() {
           </div>
 
           <div className={styles.ayahList}>
-            {selectedAyat.map(item => (
-              <article key={item.ayahNumber} className={styles.ayahBlock}>
-                <span className={styles.ayahNumber}>{item.ayahNumber}</span>
-                <div
-                  className={`${styles.arabicText} quran-text`}
-                  lang="ar"
-                  dir="rtl"
-                >
-                  {highlightedWords.length > 0
-                    ? renderHighlightedText(
+            {selectedAyat.map(item => {
+              const officialVerse = selectedOfficialVerses.find(
+                verse => verse.verseNumber === item.ayahNumber,
+              )
+              const transliteration =
+                officialVerse?.transliteration || item.textTransliteration
+              const translation =
+                officialVerse?.translations[0]?.text || item.textEn
+
+              return (
+                <article key={item.ayahNumber} className={styles.ayahBlock}>
+                  <span className={styles.ayahNumber}>{item.ayahNumber}</span>
+                  {highlightedWords.length > 0 ? (
+                    <div
+                      className={`${styles.arabicText} quran-text`}
+                      lang="ar"
+                      dir="rtl"
+                    >
+                      {renderHighlightedText(
                         item.textIndopak,
-                        highlightedWords.filter(result => result.ayahNumber === item.ayahNumber),
-                      )
-                    : item.textIndopak}
-                </div>
-                <p className={styles.transliteration}>{item.textTransliteration}</p>
-                <p className={styles.translation}>{item.textEn}</p>
-              </article>
-            ))}
+                        highlightedWords.filter(
+                          result => result.ayahNumber === item.ayahNumber,
+                        ),
+                      )}
+                    </div>
+                  ) : officialVerse ? (
+                    <InteractiveAyah
+                      verse={officialVerse}
+                      script={scriptStyle}
+                      reciter={reciter}
+                    />
+                  ) : (
+                    <div
+                      className={`${styles.arabicText} quran-text`}
+                      lang="ar"
+                      dir="rtl"
+                    >
+                      {item.textIndopak}
+                    </div>
+                  )}
+
+                  {(readingSupport === 'both' ||
+                    readingSupport === 'transliteration') && (
+                    <p className={styles.transliteration}>{transliteration}</p>
+                  )}
+                  {(readingSupport === 'both' ||
+                    readingSupport === 'translation') && (
+                    <p className={styles.translation}>{translation}</p>
+                  )}
+                </article>
+              )
+            })}
           </div>
 
-          <p className={styles.readingAid}>
-            Transliteration is a reading aid, not a substitute for learning pronunciation
-            with a qualified teacher. Arabic: {QURAN_SOURCES.arabicEdition} · English meaning:
-            {' '}{QURAN_SOURCES.translationName}.
-          </p>
-        </section>
-      )}
-
-      {selectedAyat.length > 0 && (
-        <details className={styles.referenceAudio}>
-          <summary>
-            <span>
-              <strong>Listen before reciting</strong>
-              <small>Optional · choose a reciter and follow the selected passage</small>
-            </span>
-            <i aria-hidden="true">+</i>
-          </summary>
-          <div className={styles.referenceAudioContent}>
+          <div className={styles.listenPanel}>
             <QuranAudioPlayer
+              compact
+              showFollowText={false}
+              onReciterChange={setReciter}
+              onPlaybackStart={() =>
+                window.dispatchEvent(
+                  new CustomEvent('ayahnest-stop-word-audio'),
+                )
+              }
               title={`${selectedSurahMeta?.nameEn ?? 'Selected sūrah'} · ${selectionLabel}`}
               verses={selectedAyat.map(item => ({
                 surahId: item.surahId,
                 ayahNumber: item.ayahNumber,
-                text: item.textIndopak,
+                text:
+                  selectedOfficialVerses.find(
+                    verse => verse.verseNumber === item.ayahNumber,
+                  )?.textUthmani || item.textIndopak,
               }))}
             />
           </div>
-        </details>
+
+          <div className={styles.readingAid}>
+            <span>
+              Transliteration supports reading but does not replace learning
+              pronunciation with a qualified teacher.
+            </span>
+            <Link href="/sources">Qur’an sources and limitations</Link>
+          </div>
+          {quranContentWarning && (
+            <p className={styles.contentWarning}>{quranContentWarning}</p>
+          )}
+        </section>
       )}
 
       <section className={styles.recordingStudio} aria-labelledby="recording-studio-heading">
         <div className={styles.studioHeader}>
           <div>
-            <span>Step 2</span>
-            <h2 id="recording-studio-heading">Recitation studio</h2>
+            <span>Recite from memory</span>
+            <h2 id="recording-studio-heading">Record and check</h2>
           </div>
           <p>
             {recording
@@ -856,61 +1028,6 @@ function ReciteContent() {
         </section>
       )}
 
-      <footer className={styles.howToFooter} aria-labelledby="how-to-use-heading">
-        <div className={styles.guideIntro}>
-          <div>
-            <span>Simple, guided practice</span>
-            <h2 id="how-to-use-heading">How to use this app</h2>
-          </div>
-          <p>
-            Follow one calm flow from choosing your passage to saving the result.
-            Noor will guide you at every stage.
-          </p>
-        </div>
-
-        <ol className={`${styles.guideSteps} ${styles.automaticGuideSteps}`}>
-          <li>
-            <span className={styles.guideNumber}>01</span>
-            <div className={styles.guideIcon} aria-hidden="true">
-              <BookOpen />
-            </div>
-            <strong>Choose a passage</strong>
-            <p>Select one āyah, a custom range, or the whole sūrah.</p>
-          </li>
-          <li>
-            <span className={styles.guideNumber}>02</span>
-            <div className={styles.guideIcon} aria-hidden="true">
-              <Mic />
-            </div>
-            <strong>Record your recitation</strong>
-            <p>Allow microphone access, tap record, and recite clearly.</p>
-          </li>
-          <li>
-            <span className={styles.guideNumber}>03</span>
-            <div className={styles.guideIcon} aria-hidden="true">
-              <FileCheck2 />
-            </div>
-            <strong>Automatic checking</strong>
-            <p>Stop recording and the transcript, accuracy and feedback are created for you.</p>
-          </li>
-          <li>
-            <span className={styles.guideNumber}>04</span>
-            <div className={styles.guideIcon} aria-hidden="true">
-              <CheckCircle2 />
-            </div>
-            <strong>Check and improve</strong>
-            <p>Review missed words, try again, or continue to the next āyah.</p>
-          </li>
-        </ol>
-
-        <div className={styles.guidanceNote}>
-          <span aria-hidden="true">i</span>
-          <p>
-            For the clearest result, practise in a quiet room. The accuracy result compares
-            transcribed words; it does not assess tajweed or replace a qualified Qur’an teacher.
-          </p>
-        </div>
-      </footer>
     </div>
   )
 }

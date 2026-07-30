@@ -8,7 +8,6 @@ import FloatingNoor from '@/components/teacher/FloatingNoor'
 
 const PRIMARY_LINKS = [
   { href: '/', label: 'Home' },
-  { href: '/read', label: 'Read' },
   { href: '/how-it-works', label: 'How it works' },
 ]
 
@@ -95,7 +94,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
               </button>
               <Link href="/recite" className="recite-button">
                 <Mic size={16} aria-hidden="true" />
-                Recite
+                Start Hifdh
               </Link>
             </div>
           </div>
@@ -151,7 +150,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
             ))}
             <Link href="/recite" className="mobile-recite-button" onClick={() => setMenuOpen(false)}>
               <Mic size={16} aria-hidden="true" />
-              Start reciting
+              Start Hifdh
             </Link>
           </nav>
         )}

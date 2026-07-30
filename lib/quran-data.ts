@@ -104,9 +104,12 @@ export async function getSurah(id: number): Promise<Surah | null> {
   if (cached) return cached
 
   try {
-    const [metadata, response] = await Promise.all([
+    const [metadata, response, localFallback] = await Promise.all([
       getAllSurahs(),
       fetch(`/api/quran/verses?chapter=${id}&translations=131&words=true`),
+      fetch(`/quran/surahs/${id}.json`)
+        .then(async result => (result.ok ? (await result.json()) as Surah : null))
+        .catch(() => null),
     ])
     if (!response.ok) throw new Error(`Online Surah ${id} is unavailable.`)
     const payload = await response.json() as {
@@ -117,19 +120,31 @@ export async function getSurah(id: number): Promise<Surah | null> {
     if (!payload.success || !meta || !Array.isArray(payload.data)) {
       throw new Error(`Online Surah ${id} is incomplete.`)
     }
+    const localAyat = new Map(
+      (localFallback?.ayat ?? []).map(ayah => [ayah.ayahNumber, ayah]),
+    )
     const surah: Surah = {
       ...meta,
-      ayat: payload.data.map(verse => ({
-        id: verse.id,
-        surahId: verse.chapterId,
-        ayahNumber: verse.verseNumber,
-        textAr: verse.textUthmani || verse.textQpcHafs,
-        textIndopak: verse.textIndopak || verse.textQpcHafs || verse.textUthmani,
-        textEn: verse.translations[0]?.text ?? '',
-        textTransliteration: verse.transliteration,
-        juz: verse.juzNumber,
-        page: verse.pageNumber,
-      })),
+      ayat: payload.data.map(verse => {
+        const fallback = localAyat.get(verse.verseNumber)
+        return {
+          id: verse.id,
+          surahId: verse.chapterId,
+          ayahNumber: verse.verseNumber,
+          textAr:
+            verse.textUthmani || verse.textQpcHafs || fallback?.textAr || '',
+          textIndopak:
+            verse.textIndopak ||
+            fallback?.textIndopak ||
+            verse.textQpcHafs ||
+            verse.textUthmani,
+          textEn: verse.translations[0]?.text || fallback?.textEn || '',
+          textTransliteration:
+            verse.transliteration || fallback?.textTransliteration || '',
+          juz: verse.juzNumber || fallback?.juz || 0,
+          page: verse.pageNumber || fallback?.page || 0,
+        }
+      }),
     }
     if (surah.ayat.length !== meta.ayahCount) {
       throw new Error(`Online Surah ${id} has an unexpected ayah count.`)

@@ -2084,3 +2084,275 @@
     text-align: center;
   }
 }
+
+/* Unified Hifdh workspace */
+.recitePage {
+  max-width: 1040px;
+}
+
+.pageHeading {
+  max-width: 720px;
+  margin-bottom: 20px;
+}
+
+.pageHeading h1 {
+  font-size: clamp(32px, 5vw, 50px);
+}
+
+.selectionCard {
+  padding: 18px;
+  border-radius: 18px;
+  box-shadow: 0 8px 28px rgba(31, 27, 20, 0.045);
+}
+
+.workspaceControls {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: minmax(190px, 1.45fr) repeat(4, minmax(135px, 1fr));
+  gap: 10px;
+}
+
+.workspaceControls label {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.workspaceControls label > span {
+  color: var(--text-dim);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.workspaceControls select {
+  width: 100%;
+  min-width: 0;
+  height: 43px;
+  padding: 0 11px;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  outline: 0;
+  font: inherit;
+  font-size: 11px;
+}
+
+.workspaceControls select:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(201, 154, 53, 0.12);
+}
+
+.workspaceControls select:disabled {
+  cursor: wait;
+  opacity: 0.58;
+}
+
+.scriptNote {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  color: var(--text-muted);
+  border-top: 1px solid var(--border);
+  font-size: 9px;
+  line-height: 1.55;
+}
+
+.quranPanel {
+  margin-bottom: 14px;
+  border-radius: 20px;
+}
+
+.quranPanelHeader {
+  padding: 15px 20px;
+}
+
+.ayahList {
+  max-height: 700px;
+}
+
+.ayahBlock {
+  padding: 27px 30px 25px;
+}
+
+.ayahNumber {
+  top: 22px;
+  left: 20px;
+}
+
+.ayahBlock > :not(.ayahNumber) {
+  margin-left: 44px;
+}
+
+.transliteration {
+  margin-top: 18px;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.translation {
+  margin-top: 7px;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.listenPanel {
+  padding: 0 20px 18px;
+}
+
+.listenPanel > :global(*) {
+  margin-bottom: 0 !important;
+}
+
+.readingAid {
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.readingAid a {
+  flex: 0 0 auto;
+  color: var(--primary);
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.contentWarning {
+  margin: 0;
+  padding: 9px 20px;
+  color: #8b621a;
+  background: #fff7df;
+  border-top: 1px solid #f0dca7;
+  font-size: 9px;
+  line-height: 1.55;
+}
+
+.recordingStudio {
+  color: var(--foreground);
+  background:
+    radial-gradient(circle at 96% 0, rgba(201, 154, 53, 0.11), transparent 28%),
+    var(--card-bg);
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 34px rgba(31, 27, 20, 0.055);
+}
+
+.recordingStudio::before {
+  display: none;
+}
+
+.studioHeader h2,
+.recordingCore > div > strong,
+.playbackCard strong,
+.automaticCheck strong {
+  color: var(--foreground);
+}
+
+.studioHeader span {
+  color: var(--primary);
+}
+
+.studioHeader p,
+.recordingCore > div > p,
+.playbackCard div span:last-child,
+.automaticCheck div span {
+  color: var(--text-dim);
+}
+
+.recordButton {
+  color: #fff7e5;
+  background: linear-gradient(145deg, #24211b, #080807);
+  border: 1px solid rgba(201, 154, 53, 0.52);
+}
+
+.recordButton.recording {
+  color: #fff;
+  background: linear-gradient(145deg, #d5544d, #a82f2b);
+}
+
+.waveform i {
+  background: linear-gradient(to top, #9f7423, #d5ae51);
+}
+
+.playbackCard,
+.automaticCheck,
+.transcriptCard {
+  color: var(--foreground);
+  background: var(--surface-soft);
+  border-color: var(--border);
+}
+
+.transcriptCard p {
+  color: var(--foreground);
+}
+
+@media (max-width: 900px) {
+  .workspaceControls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .pageHeading {
+    margin-bottom: 15px;
+  }
+
+  .selectionCard {
+    padding: 14px;
+  }
+
+  .selectionHeading {
+    gap: 8px;
+  }
+
+  .selectionHeading > strong {
+    display: none;
+  }
+
+  .workspaceControls {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .scriptNote {
+    font-size: 8px;
+  }
+
+  .quranPanelHeader {
+    padding: 14px 16px;
+  }
+
+  .quranPanelActions > a {
+    min-height: 34px;
+    padding-inline: 10px;
+  }
+
+  .ayahBlock {
+    padding: 20px 16px 19px;
+  }
+
+  .ayahNumber {
+    position: static;
+    width: 27px;
+    height: 27px;
+    margin-bottom: 8px;
+  }
+
+  .ayahBlock > :not(.ayahNumber) {
+    margin-left: 0;
+  }
+
+  .listenPanel {
+    padding: 0 12px 12px;
+  }
+
+  .readingAid {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 7px;
+    padding: 11px 15px;
+  }
+}
