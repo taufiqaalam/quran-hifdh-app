@@ -10,7 +10,6 @@ export type QuranScriptStyle =
   | 'uthmani'
   | 'qpc'
   | 'indopak'
-  | 'imlaei'
   | 'tajweed'
 
 interface VerseTiming {
@@ -29,16 +28,48 @@ const RECITER_NAMES: Record<ReciterId, string> = {
   husary: 'Mahmoud Khalil Al-Husary',
 }
 
+const TAJWEED_RULE_NAMES: Record<string, string> = {
+  ghunnah: 'Ghunnah',
+  ham_wasl: 'Hamzat al-Wasl',
+  ikhafa: 'Ikhfa',
+  ikhfa: 'Ikhfa',
+  iqlab: 'Iqlab',
+  idgham: 'Idgham',
+  idgham_ghunnah: 'Idgham with Ghunnah',
+  idgham_no_ghunnah: 'Idgham without Ghunnah',
+  idgham_shafawi: 'Idgham Shafawi',
+  ikhafa_shafawi: 'Ikhfa Shafawi',
+  madda_normal: 'Natural Madd',
+  madda_permissible: 'Permissible Madd',
+  madda_necessary: 'Necessary Madd',
+  madda_obligatory: 'Obligatory Madd',
+  qalaqah: 'Qalqalah',
+  qalqalah: 'Qalqalah',
+  laam_shamsiyah: 'Laam Shamsiyyah',
+  slnt: 'Silent letter',
+}
+
 function wordKey(word: QuranWord): string {
   return word.location || String(word.id)
+}
+
+function tajweedRules(word: QuranWord): string[] {
+  const matches = word.textTajweed.matchAll(
+    /<(?:rule|tajweed)\s+class=(?:"|')?([a-z_]+)(?:"|')?>/gi,
+  )
+  return [
+    ...new Set(
+      [...matches].map(match => TAJWEED_RULE_NAMES[match[1]] ?? match[1]
+        .split('_')
+        .map(part => part.charAt(0).toUpperCase() + part.slice(1))
+        .join(' ')),
+    ),
+  ]
 }
 
 function verseText(verse: QuranVerse, script: QuranScriptStyle): string {
   if (script === 'qpc') return verse.textQpcHafs || verse.textUthmani
   if (script === 'indopak') return verse.textIndopak || verse.textUthmani
-  if (script === 'imlaei') {
-    return verse.textImlaei || verse.textUthmaniSimple || verse.textUthmani
-  }
   if (script === 'tajweed') {
     return verse.textTajweed || verse.textQpcHafs || verse.textUthmani
   }
@@ -147,6 +178,7 @@ export default function InteractiveAyah({
   const stopAt = useRef(Number.POSITIVE_INFINITY)
   const timingCache = useRef(new Map<string, Promise<TimingData | null>>())
   const [activeWord, setActiveWord] = useState('')
+  const [selectedWord, setSelectedWord] = useState<QuranWord | null>(null)
   const [status, setStatus] = useState('')
   const tajweedAvailable = verse.words.some(word => word.qcfCode || word.textTajweed)
 
@@ -160,7 +192,10 @@ export default function InteractiveAyah({
   }
 
   useEffect(() => {
-    const frame = requestAnimationFrame(() => stopWordAudio())
+    const frame = requestAnimationFrame(() => {
+      stopWordAudio()
+      setSelectedWord(null)
+    })
     return () => cancelAnimationFrame(frame)
   }, [reciter, script, verse.verseKey])
 
@@ -231,6 +266,7 @@ export default function InteractiveAyah({
 
     document.querySelectorAll('audio').forEach(item => item.pause())
     setActiveWord(key)
+    setSelectedWord(word)
     setStatus(`Preparing ${RECITER_NAMES[reciter]}…`)
 
     try {
@@ -290,6 +326,21 @@ export default function InteractiveAyah({
               onWordClick={playWord}
             />
           </div>
+          {selectedWord && (
+            <div className={styles.wordHelp} role="status">
+              <span>Word {selectedWord.position}</span>
+              <strong lang="ar" dir="rtl">
+                {selectedWord.textUthmani}
+              </strong>
+              <p>
+                {tajweedRules(selectedWord).length > 0
+                  ? `Marked rule: ${tajweedRules(selectedWord).join(', ')}.`
+                  : 'No additional colour rule is marked on this word.'}{' '}
+                The audio plays the word in its āyah context where timing is
+                available.
+              </p>
+            </div>
+          )}
           <details className={styles.ruleGuide}>
             <summary>What do the colours mean?</summary>
             <p>
@@ -314,8 +365,9 @@ export default function InteractiveAyah({
 
       {script === 'tajweed' && !tajweedAvailable && (
         <p className={styles.unavailable}>
-          Tajweed colouring is temporarily unavailable; verified Uthmani text
-          is shown instead.
+          The enhanced Tajweed text could not be loaded. Verified Uthmani text
+          is shown safely; reconnect and try again to restore colours and word
+          pronunciation.
         </p>
       )}
 

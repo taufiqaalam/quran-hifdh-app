@@ -75,6 +75,41 @@
   transform: translateY(-2px);
 }
 
+.wordHelp {
+  width: min(100%, 620px);
+  margin: 18px auto 0;
+  padding: 12px 14px;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  color: var(--text-dim);
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  text-align: left;
+}
+
+.wordHelp span {
+  color: var(--primary);
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.wordHelp strong {
+  color: var(--foreground);
+  font-family: var(--font-amiri), serif;
+  font-size: 22px;
+}
+
+.wordHelp p {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.55;
+}
+
 .ruleGuide {
   width: fit-content;
   margin: 15px auto 0;
@@ -116,5 +151,13 @@
 
   .arabic {
     font-size: clamp(28px, 10vw, 38px);
+  }
+
+  .wordHelp {
+    grid-template-columns: auto 1fr;
+  }
+
+  .wordHelp p {
+    grid-column: 1 / -1;
   }
 }

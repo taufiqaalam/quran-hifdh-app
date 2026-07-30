@@ -2105,6 +2105,35 @@
   box-shadow: 0 8px 28px rgba(31, 27, 20, 0.045);
 }
 
+.selectionModes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.selectionModes > strong {
+  padding: 7px 11px;
+  color: var(--primary);
+  background: var(--primary-light);
+  border-radius: 999px;
+  font-size: 10px;
+}
+
+.tajweedModeLink {
+  min-height: 34px;
+  padding: 0 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #fff8e8;
+  background: #17150f;
+  border: 1px solid rgba(201, 154, 53, 0.52);
+  border-radius: 10px;
+  text-decoration: none;
+  font-size: 10px;
+  font-weight: 800;
+}
+
 .workspaceControls {
   margin-top: 16px;
   display: grid;
@@ -2166,6 +2195,56 @@
 
 .quranPanelHeader {
   padding: 15px 20px;
+}
+
+.ayahNavigator {
+  min-height: 48px;
+  padding: 7px 18px;
+  display: grid;
+  grid-template-columns: minmax(115px, 1fr) auto minmax(115px, 1fr);
+  align-items: center;
+  gap: 12px;
+  background: var(--surface-soft);
+  border-bottom: 1px solid var(--border);
+}
+
+.ayahNavigator button {
+  min-height: 34px;
+  padding: 0 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--primary);
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.ayahNavigator button:last-child {
+  justify-self: end;
+}
+
+.ayahNavigator button:disabled {
+  cursor: not-allowed;
+  opacity: 0.38;
+}
+
+.ayahNavigator > span {
+  color: var(--text-dim);
+  font-size: 10px;
+  text-align: center;
+}
+
+.ayahNavigator > span strong {
+  color: var(--foreground);
+}
+
+.ayahNavigatorBottom {
+  border-top: 1px solid var(--border);
+  border-bottom: 0;
 }
 
 .ayahList {
@@ -2312,6 +2391,14 @@
     display: none;
   }
 
+  .selectionModes > strong {
+    display: none;
+  }
+
+  .tajweedModeLink {
+    padding-inline: 9px;
+  }
+
   .workspaceControls {
     grid-template-columns: 1fr;
     gap: 8px;
@@ -2323,6 +2410,24 @@
 
   .quranPanelHeader {
     padding: 14px 16px;
+  }
+
+  .ayahNavigator {
+    grid-template-columns: 1fr 1fr;
+    padding: 7px 11px;
+  }
+
+  .ayahNavigator > span {
+    display: none;
+  }
+
+  .ayahNavigator button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .ayahNavigator button:last-child {
+    justify-self: stretch;
   }
 
   .quranPanelActions > a {

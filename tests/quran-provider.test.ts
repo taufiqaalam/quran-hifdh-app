@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { localQuranProvider } from '../lib/quran/local-provider.ts'
+import { legacyContentApiUrl } from '../lib/quran/quran-foundation-url.ts'
 import { integerList, integerParam, verseKey } from '../lib/quran/validation.ts'
 import { quranStudyRequest } from '../lib/quran/study.ts'
 
@@ -85,4 +86,22 @@ test('Quran MCP study requests are allow-listed and strictly validated', () => {
     }).success,
     false,
   )
+})
+
+test('official Quran.com fallback preserves the Foundation content route and query', () => {
+  const query = new URLSearchParams({
+    words: 'true',
+    fields: 'text_uthmani,text_uthmani_tajweed',
+    mushaf: '19',
+  })
+  const fallback = legacyContentApiUrl(
+    '/content/api/v4/verses/by_chapter/8',
+    query,
+  )
+
+  assert.equal(
+    fallback?.toString(),
+    'https://api.quran.com/api/v4/verses/by_chapter/8?words=true&fields=text_uthmani%2Ctext_uthmani_tajweed&mushaf=19',
+  )
+  assert.equal(legacyContentApiUrl('/search/api/v1/search', query), null)
 })

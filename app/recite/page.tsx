@@ -35,9 +35,12 @@ import QuranAudioPlayer, {
 import type { QuranContentResult, QuranVerse } from '@/lib/quran/types'
 import {
   ArrowRight,
+  ChevronLeft,
+  ChevronRight,
   Mic,
   Play,
   RotateCcw,
+  Sparkles,
   Square,
 } from 'lucide-react'
 import Link from 'next/link'
@@ -147,7 +150,7 @@ function ReciteContent() {
           readingSupport?: ReadingSupport
         }
         if (
-          ['uthmani', 'qpc', 'indopak', 'imlaei', 'tajweed'].includes(
+          ['uthmani', 'qpc', 'indopak'].includes(
             preferences.scriptStyle ?? '',
           )
         ) {
@@ -183,6 +186,8 @@ function ReciteContent() {
       : `Ayat ${rangeStart}–${rangeEnd}`
   const processing = transcribing || verifying
   const attemptLocked = recording || processing
+  const previousAyahTarget = adjacentAyah(-1)
+  const nextAyahTarget = adjacentAyah(1)
   const selectedOfficialVerses = useMemo(() => {
     const byNumber = new Map(
       officialVerses.map(verse => [verse.verseNumber, verse]),
@@ -211,7 +216,7 @@ function ReciteContent() {
       setQuranContentLoading(true)
       setQuranContentWarning('')
       fetch(
-        `/api/quran/verses?chapter=${selectedSurah}&words=true&translations=131&mushaf=19`,
+        `/api/quran/verses?chapter=${selectedSurah}&words=true&translations=20&mushaf=19`,
         { signal: controller.signal },
       )
         .then(async response => {
@@ -323,6 +328,39 @@ function ReciteContent() {
     setAudioUrl(null)
     setHighlightedWords([])
     setError('')
+  }
+
+  function adjacentAyah(direction: -1 | 1) {
+    if (selectionMode !== 'single' || surahs.length !== 114) return null
+
+    const surahId = parseInt(selectedSurah)
+    const ayahNumber = parseInt(selectedAyah)
+    if (direction === -1) {
+      if (ayahNumber > 1) return { surahId, ayahNumber: ayahNumber - 1 }
+      if (surahId <= 1) return null
+      const previousSurah = surahs.find(surah => surah.id === surahId - 1)
+      return previousSurah
+        ? { surahId: previousSurah.id, ayahNumber: previousSurah.ayahCount }
+        : null
+    }
+
+    if (ayahNumber < ayahCount) return { surahId, ayahNumber: ayahNumber + 1 }
+    if (surahId >= 114) return null
+    return { surahId: surahId + 1, ayahNumber: 1 }
+  }
+
+  function openAyah(
+    target: { surahId: number; ayahNumber: number } | null,
+    countReviewed = false,
+  ) {
+    if (!target) return
+    if (countReviewed) setSessionAyatCount(count => count + 1)
+    setSelectionLoading(true)
+    setSelectedSurah(String(target.surahId))
+    setSelectedAyah(String(target.ayahNumber))
+    setAyahTo(String(target.ayahNumber))
+    setSelectionMode('single')
+    clearAttempt()
   }
 
   function completeSelection(reviewedCount: number) {
@@ -556,7 +594,16 @@ function ReciteContent() {
               {selectedSurahMeta?.nameEn ?? 'Choose a sūrah'} · {selectionLabel}
             </h2>
           </div>
-          <strong>Hifdh mode</strong>
+          <div className={styles.selectionModes}>
+            <strong>Hifdh mode</strong>
+            <Link
+              href={`/tajweed?surah=${selectedSurah}&ayah=${rangeStart}`}
+              className={styles.tajweedModeLink}
+            >
+              <Sparkles size={14} aria-hidden="true" />
+              Learn Tajweed
+            </Link>
+          </div>
         </div>
 
         <div className={styles.workspaceControls}>
@@ -664,8 +711,6 @@ function ReciteContent() {
               <option value="uthmani">Uthmani · Hafs</option>
               <option value="qpc">Madani QPC · Hafs</option>
               <option value="indopak">Indo-Pak · Hafs</option>
-              <option value="imlaei">Easy Arabic · Imlaei</option>
-              <option value="tajweed">Tajweed colours + word audio</option>
             </select>
           </label>
 
@@ -690,10 +735,9 @@ function ReciteContent() {
         </div>
 
         <p className={styles.scriptNote}>
-          These are verified Arabic scripts and Mushaf styles—not different
-          “dialects.” The current recitation is the Hafs transmission. Additional
-          qirāʾāt will only be added when an official source supplies matching
-          text and audio.
+          Choose Uthmani, Madani QPC or Indo-Pak for Hifdh practice. Tajweed
+          colours and tap-to-hear word pronunciation now have a separate,
+          focused learning mode.
         </p>
       </section>
 
@@ -718,6 +762,30 @@ function ReciteContent() {
               </span>
             </div>
           </div>
+
+          {selectionMode === 'single' && (
+            <nav className={styles.ayahNavigator} aria-label="Move between ayat">
+              <button
+                type="button"
+                onClick={() => openAyah(previousAyahTarget)}
+                disabled={!previousAyahTarget || attemptLocked}
+              >
+                <ChevronLeft size={16} aria-hidden="true" />
+                Previous āyah
+              </button>
+              <span>
+                Āyah <strong>{rangeStart}</strong> of {ayahCount}
+              </span>
+              <button
+                type="button"
+                onClick={() => openAyah(nextAyahTarget)}
+                disabled={!nextAyahTarget || attemptLocked}
+              >
+                Next āyah
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            </nav>
+          )}
 
           <div className={styles.ayahList}>
             {selectedAyat.map(item => {
@@ -778,6 +846,7 @@ function ReciteContent() {
             <QuranAudioPlayer
               compact
               showFollowText={false}
+              showQueueControls={selectedAyat.length > 1}
               onReciterChange={setReciter}
               onPlaybackStart={() =>
                 window.dispatchEvent(
@@ -795,6 +864,31 @@ function ReciteContent() {
               }))}
             />
           </div>
+
+          {selectionMode === 'single' && (
+            <nav
+              className={`${styles.ayahNavigator} ${styles.ayahNavigatorBottom}`}
+              aria-label="Continue to another ayah"
+            >
+              <button
+                type="button"
+                onClick={() => openAyah(previousAyahTarget)}
+                disabled={!previousAyahTarget || attemptLocked}
+              >
+                <ChevronLeft size={16} aria-hidden="true" />
+                Previous
+              </button>
+              <span>Continue your Hifdh</span>
+              <button
+                type="button"
+                onClick={() => openAyah(nextAyahTarget)}
+                disabled={!nextAyahTarget || attemptLocked}
+              >
+                Next āyah
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            </nav>
+          )}
 
           <div className={styles.readingAid}>
             <span>
@@ -989,19 +1083,14 @@ function ReciteContent() {
               Try again
             </button>
             <button onClick={() => {
-              if (selectionMode === 'single' && rangeStart < ayahCount) {
-                const next = rangeStart + 1
-                setSessionAyatCount(count => count + 1)
-                setSelectionLoading(true)
-                setSelectedAyah(String(next))
-                setAyahTo(String(next))
-                clearAttempt()
+              if (selectionMode === 'single' && nextAyahTarget) {
+                openAyah(nextAyahTarget, true)
               } else {
                 completeSelection(selectedAyat.length)
               }
             }} className={styles.primaryResultAction}>
               <ArrowRight size={15} aria-hidden="true" />
-              {selectionMode === 'single' && rangeStart < ayahCount
+              {selectionMode === 'single' && nextAyahTarget
                 ? 'Continue to next āyah'
                 : `✓ Complete ${selectionMode === 'surah' ? 'Surah' : 'Selection'}`}
             </button>

@@ -106,7 +106,7 @@ export async function getSurah(id: number): Promise<Surah | null> {
   try {
     const [metadata, response, localFallback] = await Promise.all([
       getAllSurahs(),
-      fetch(`/api/quran/verses?chapter=${id}&translations=131&words=true`),
+      fetch(`/api/quran/verses?chapter=${id}&translations=20&words=true`),
       fetch(`/quran/surahs/${id}.json`)
         .then(async result => (result.ok ? (await result.json()) as Surah : null))
         .catch(() => null),

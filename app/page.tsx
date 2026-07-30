@@ -96,11 +96,11 @@ export default function Dashboard() {
             <strong>Choose your passage</strong>
             <p>Select a sūrah and āyah without leaving the Hifdh workspace.</p>
           </Link>
-          <Link href="/recite?surah=78&ayah=1" className={styles.flowCard}>
+          <Link href="/tajweed?surah=78&ayah=1" className={styles.flowCard}>
             <span><Headphones size={21} aria-hidden="true" /></span>
             <small>Step 2</small>
-            <strong>Listen with support</strong>
-            <p>Choose the Arabic style, translation, transliteration or Tajweed word audio.</p>
+            <strong>Learn Tajweed</strong>
+            <p>See colour-coded rules and tap any Arabic word to hear its pronunciation.</p>
           </Link>
           <Link href="/recite" className={`${styles.flowCard} ${styles.flowCardPrimary}`}>
             <span><Mic size={21} aria-hidden="true" /></span>

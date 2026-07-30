@@ -10,7 +10,7 @@ const QUICK_START = [
   {
     number: '02',
     title: 'Listen and follow',
-    copy: 'Hear your chosen reciter with optional transliteration, translation or Tajweed word help.',
+    copy: 'Hear your chosen reciter with optional transliteration and translation on the same screen.',
   },
   {
     number: '03',
@@ -43,9 +43,10 @@ const GUIDES = [
     summary:
       'Keep the interface calm by choosing the display you need from two clear dropdowns.',
     steps: [
-      'Open Arabic style and choose Uthmani, Madani QPC, Indo-Pak, Easy Arabic or Tajweed.',
+      'Open Arabic style and choose Uthmani, Madani QPC or Indo-Pak.',
       'These are script and Mushaf styles for the Hafs transmission—not separate dialects.',
       'Open Reading support to show both transliteration and translation, either one, or Arabic only.',
+      'Use the clear Previous āyah and Next āyah buttons to continue without returning to the dropdown.',
       'Your choices are remembered for the next visit.',
     ],
     action: { href: '/recite?surah=78&ayah=1', label: 'Choose a reading view' },
@@ -56,15 +57,17 @@ const GUIDES = [
     eyebrow: 'Colours with purpose',
     title: 'Use Tajweed and word pronunciation',
     summary:
-      'Word pronunciation is built into Tajweed mode so it does not appear as a separate, confusing feature.',
+      'Tajweed now has a focused learning page instead of being mixed into the Hifdh display dropdown.',
     steps: [
-      'Choose Tajweed colours + word audio from Arabic style.',
+      'Choose Tajweed from the main navigation or select Learn Tajweed from the Hifdh workspace.',
+      'Choose a sūrah and āyah; the page always stays in colour-coded Tajweed mode.',
       'Supported rules such as madd, ghunnah, qalqalah, ikhfa and idgham appear in colour.',
-      'Tap a coloured Arabic word to hear it with the reciter selected in the audio player.',
+      'Tap any Arabic word to hear it with the reciter selected in the audio player.',
+      'Use Previous āyah and Next āyah to move through the Qur’an.',
       'Open What do the colours mean? for a short explanation.',
       'The colours and word audio support learning; they do not assess your own makhārij.',
     ],
-    action: { href: '/recite?surah=1&ayah=1', label: 'Try Tajweed mode' },
+    action: { href: '/tajweed?surah=1&ayah=1', label: 'Open Tajweed learning' },
   },
   {
     id: 'record',
@@ -123,8 +126,9 @@ export default function HowItWorksPage() {
           <p className={styles.eyebrow}>How AyahNest works</p>
           <h1>Listen. Recite. Remember.</h1>
           <p>
-            One calm Hifdh workspace brings the Qur’an text, reading support,
-            trusted audio, Tajweed word help and recording together.
+            One calm Hifdh workspace keeps reading, listening and recording
+            together, with a focused Tajweed area for colour rules and word
+            pronunciation.
           </p>
           <div className={styles.heroActions}>
             <Link href="/recite">Start Hifdh</Link>

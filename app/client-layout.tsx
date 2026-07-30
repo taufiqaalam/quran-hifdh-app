@@ -8,6 +8,7 @@ import FloatingNoor from '@/components/teacher/FloatingNoor'
 
 const PRIMARY_LINKS = [
   { href: '/', label: 'Home' },
+  { href: '/tajweed', label: 'Tajweed' },
   { href: '/how-it-works', label: 'How it works' },
 ]
 

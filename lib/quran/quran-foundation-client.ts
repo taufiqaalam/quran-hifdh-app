@@ -1,5 +1,6 @@
 import { quranConfig } from './config'
 import { QuranProviderError } from './errors'
+import { legacyContentApiUrl } from './quran-foundation-url'
 
 type QuranFoundationScope = 'content' | 'search'
 
@@ -150,6 +151,17 @@ export async function qfJson<T>(
     })
 
     if (response.ok) return (await response.json()) as T
+
+    if (response.status === 404) {
+      const fallbackUrl = legacyContentApiUrl(path, query)
+      if (fallbackUrl) {
+        const fallbackResponse = await fetchWithTimeout(fallbackUrl.toString(), {
+          headers: { Accept: 'application/json' },
+          next: { revalidate: quranConfig.cacheTtlSeconds },
+        })
+        if (fallbackResponse.ok) return (await fallbackResponse.json()) as T
+      }
+    }
 
     if (response.status === 401 && attempt === 0) {
       clearToken(scope)

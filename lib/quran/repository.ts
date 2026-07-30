@@ -28,7 +28,11 @@ async function withFallback<T>(
   const primary = primaryProvider()
   try {
     return await operation(primary)
-  } catch {
+  } catch (error) {
+    console.warn(
+      `[quran] ${primary.id} request failed; using verified local fallback.`,
+      error instanceof Error ? error.message : 'Unknown provider error',
+    )
     if (primary.id === localQuranProvider.id) throw new Error('Local Qur’an data failed.')
     const fallback = await operation(localQuranProvider)
     return {
