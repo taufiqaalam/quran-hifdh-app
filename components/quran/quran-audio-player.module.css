@@ -102,6 +102,39 @@
   border-radius: 15px;
 }
 
+.singleControls {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.compact {
+  margin: 0;
+  padding: 14px;
+  border-radius: 16px;
+  box-shadow: none;
+  background: color-mix(in srgb, var(--card-bg) 88%, var(--primary-light));
+}
+
+.compact::after {
+  display: none;
+}
+
+.compact .heading {
+  grid-template-columns: minmax(0, 1fr) minmax(210px, .75fr);
+}
+
+.compact .mark {
+  display: none;
+}
+
+.compact .controls {
+  margin-top: 12px;
+  padding: 10px 12px;
+}
+
+.compact .source {
+  margin-top: 7px;
+}
+
 .skipButton,
 .playButton {
   display: grid;
@@ -242,6 +275,10 @@
 
   .heading {
     grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .compact .heading {
+    grid-template-columns: 1fr;
   }
 
   .reciterSelect {

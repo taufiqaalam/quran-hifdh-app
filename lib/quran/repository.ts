@@ -43,8 +43,23 @@ async function withFallback<T>(
 }
 
 export const quranRepository = {
-  listChapters(): Promise<QuranContentResult<QuranChapter[]>> {
-    return withFallback(provider => provider.listChapters())
+  async listChapters(): Promise<QuranContentResult<QuranChapter[]>> {
+    const result = await withFallback(provider => provider.listChapters())
+    if (
+      result.data.length === 114 &&
+      result.data.every((chapter, index) => chapter.id === index + 1)
+    ) {
+      return result
+    }
+
+    const fallback = await localQuranProvider.listChapters()
+    return {
+      ...fallback,
+      warnings: [
+        'The online chapter index was incomplete; AyahNest used its verified 114-surah index.',
+        ...fallback.warnings,
+      ],
+    }
   },
 
   getVerses(query: QuranVerseQuery): Promise<QuranContentResult<QuranVerse[]>> {

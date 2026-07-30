@@ -57,9 +57,15 @@ function formatTime(seconds: number): string {
 export default function QuranAudioPlayer({
   verses,
   title,
+  compact = false,
+  showFollowText = true,
+  showQueueControls = true,
 }: {
   verses: AudioVerse[]
   title: string
+  compact?: boolean
+  showFollowText?: boolean
+  showQueueControls?: boolean
 }) {
   const audioRef = useRef<HTMLAudioElement>(null)
   const playbackRequested = useRef(false)
@@ -299,7 +305,10 @@ export default function QuranAudioPlayer({
   if (!currentVerse) return null
 
   return (
-    <section className={styles.player} aria-label={`Listen to ${title}`}>
+    <section
+      className={`${styles.player} ${compact ? styles.compact : ''}`}
+      aria-label={`Listen to ${title}`}
+    >
       <div className={styles.heading}>
         <div className={styles.mark} aria-hidden="true">استمع</div>
         <div>
@@ -322,16 +331,20 @@ export default function QuranAudioPlayer({
         </label>
       </div>
 
-      <div className={styles.controls}>
-        <button
-          type="button"
-          className={styles.skipButton}
-          onClick={() => moveTo(currentIndex - 1, isPlaying)}
-          disabled={currentIndex === 0}
-          aria-label="Previous ayah"
-        >
-          <SkipBack size={17} aria-hidden="true" />
-        </button>
+      <div
+        className={`${styles.controls} ${showQueueControls ? '' : styles.singleControls}`}
+      >
+        {showQueueControls && (
+          <button
+            type="button"
+            className={styles.skipButton}
+            onClick={() => moveTo(currentIndex - 1, isPlaying)}
+            disabled={currentIndex === 0}
+            aria-label="Previous ayah"
+          >
+            <SkipBack size={17} aria-hidden="true" />
+          </button>
+        )}
         <button
           type="button"
           className={styles.playButton}
@@ -342,15 +355,17 @@ export default function QuranAudioPlayer({
             ? <Pause size={18} aria-hidden="true" />
             : <Play size={18} aria-hidden="true" />}
         </button>
-        <button
-          type="button"
-          className={styles.skipButton}
-          onClick={() => moveTo(currentIndex + 1, isPlaying)}
-          disabled={currentIndex === verses.length - 1}
-          aria-label="Next ayah"
-        >
-          <SkipForward size={17} aria-hidden="true" />
-        </button>
+        {showQueueControls && (
+          <button
+            type="button"
+            className={styles.skipButton}
+            onClick={() => moveTo(currentIndex + 1, isPlaying)}
+            disabled={currentIndex === verses.length - 1}
+            aria-label="Next ayah"
+          >
+            <SkipForward size={17} aria-hidden="true" />
+          </button>
+        )}
 
         <div className={styles.timeline}>
           <div>
@@ -381,7 +396,7 @@ export default function QuranAudioPlayer({
         </div>
       </div>
 
-      {words.length > 0 && (
+      {showFollowText && words.length > 0 && (
         <div
           className={styles.followText}
           lang="ar"

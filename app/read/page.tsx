@@ -1,8 +1,17 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { BookOpen, Headphones, RotateCcw, Search, Volume2 } from 'lucide-react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Compass,
+  Languages,
+  Search,
+  Sparkles,
+  Volume2,
+} from 'lucide-react'
+import QuranAudioPlayer from '@/components/quran/QuranAudioPlayer'
 import type {
   QuranChapter,
   QuranContentResult,
@@ -21,6 +30,7 @@ interface ApiPayload<T> extends QuranContentResult<T> {
   error?: string
 }
 
+const READER_PREFERENCES_KEY = 'ayahnest-reader-preferences'
 const NAVIGATION_LIMITS: Record<NavigationMode, number> = {
   chapter: 114,
   juz: 30,
@@ -44,24 +54,10 @@ function scriptText(verse: QuranVerse, mode: ScriptMode): string {
   return verse.textQpcHafs || verse.textUthmani
 }
 
-function WordButton({ word }: { word: QuranWord }) {
-  if (!word.audioUrl) {
-    return <span className={styles.word}>{word.textQpcHafs || word.textUthmani}</span>
-  }
-  return (
-    <button
-      type="button"
-      className={styles.wordButton}
-      title={`Play pronunciation for word ${word.position}`}
-      aria-label={`Play word ${word.position} pronunciation`}
-      onClick={() => {
-        const audio = new Audio(word.audioUrl ?? '')
-        void audio.play()
-      }}
-    >
-      {word.textQpcHafs || word.textUthmani}
-    </button>
-  )
+function navigationLabel(mode: NavigationMode): string {
+  if (mode === 'chapter') return 'Sūrah'
+  if (mode === 'rub') return 'Rub el Hizb'
+  return mode[0].toUpperCase() + mode.slice(1)
 }
 
 function TajweedWords({ words }: { words: QuranWord[] }) {
@@ -91,6 +87,7 @@ function TajweedWords({ words }: { words: QuranWord[] }) {
       `,
     )
     .join('\n')
+
   return (
     <>
       <style>{fontRules}</style>
@@ -119,11 +116,14 @@ function TajweedWords({ words }: { words: QuranWord[] }) {
 }
 
 export default function ReadPage() {
+  const pendingPosition = useRef<'start' | 'end' | number | null>(null)
   const [chapters, setChapters] = useState<QuranChapter[]>([])
   const [mode, setMode] = useState<NavigationMode>('chapter')
   const [selection, setSelection] = useState(1)
   const [script, setScript] = useState<ScriptMode>('uthmani')
+  const [showMeaning, setShowMeaning] = useState(true)
   const [verses, setVerses] = useState<QuranVerse[]>([])
+  const [activeVerseIndex, setActiveVerseIndex] = useState(0)
   const [source, setSource] = useState<QuranSource | null>(null)
   const [warnings, setWarnings] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
@@ -142,6 +142,35 @@ export default function ReadPage() {
     return () => controller.abort()
   }, [])
 
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const saved = window.localStorage.getItem(READER_PREFERENCES_KEY)
+      if (!saved) return
+      try {
+        const preferences = JSON.parse(saved) as {
+          script?: ScriptMode
+          showMeaning?: boolean
+        }
+        if (['uthmani', 'indopak', 'tajweed'].includes(preferences.script ?? '')) {
+          setScript(preferences.script as ScriptMode)
+        }
+        if (typeof preferences.showMeaning === 'boolean') {
+          setShowMeaning(preferences.showMeaning)
+        }
+      } catch {
+        window.localStorage.removeItem(READER_PREFERENCES_KEY)
+      }
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [])
+
+  function savePreferences(nextScript: ScriptMode, nextShowMeaning: boolean) {
+    window.localStorage.setItem(
+      READER_PREFERENCES_KEY,
+      JSON.stringify({ script: nextScript, showMeaning: nextShowMeaning }),
+    )
+  }
+
   const loadVerses = useCallback(() => {
     const controller = new AbortController()
     setLoading(true)
@@ -152,16 +181,32 @@ export default function ReadPage() {
       translations: '131',
       ...(script === 'tajweed' ? { mushaf: '19' } : {}),
     })
+
     apiJson<QuranVerse[]>(`/api/quran/verses?${params}`, controller.signal)
       .then(payload => {
         setVerses(payload.data)
         setSource(payload.source)
         setWarnings(payload.warnings)
+        setActiveVerseIndex(current => {
+          const requested = pendingPosition.current
+          pendingPosition.current = null
+          if (requested === 'end') return Math.max(0, payload.data.length - 1)
+          if (requested === 'start') return 0
+          if (typeof requested === 'number') {
+            const requestedIndex = payload.data.findIndex(
+              verse => verse.verseNumber === requested,
+            )
+            if (requestedIndex >= 0) return requestedIndex
+          }
+          return Math.min(current, Math.max(0, payload.data.length - 1))
+        })
       })
       .catch(loadError =>
         setError(loadError instanceof Error ? loadError.message : 'Could not load verses.'),
       )
       .finally(() => setLoading(false))
+
+    return () => controller.abort()
   }, [mode, script, selection])
 
   useEffect(() => {
@@ -169,13 +214,66 @@ export default function ReadPage() {
     return () => cancelAnimationFrame(frame)
   }, [loadVerses])
 
-  const currentChapter = useMemo(
-    () => (mode === 'chapter' ? chapters.find(item => item.id === selection) : null),
-    [chapters, mode, selection],
+  const activeVerse = verses[activeVerseIndex] ?? null
+  const activeChapter = useMemo(
+    () =>
+      chapters.find(
+        chapter =>
+          chapter.id ===
+          (mode === 'chapter' ? selection : activeVerse?.chapterId),
+      ) ?? null,
+    [activeVerse?.chapterId, chapters, mode, selection],
   )
-  const tajweedAvailable = verses.some(
-    verse => verse.words.some(word => word.qcfCode || word.textTajweed),
+  const tajweedAvailable = Boolean(
+    activeVerse?.words.some(word => word.qcfCode || word.textTajweed),
   )
+  const progress = verses.length
+    ? Math.round(((activeVerseIndex + 1) / verses.length) * 100)
+    : 0
+  const canMovePrevious = activeVerseIndex > 0 || selection > 1
+  const canMoveNext =
+    activeVerseIndex < verses.length - 1 || selection < NAVIGATION_LIMITS[mode]
+
+  function changeSelection(nextMode: NavigationMode, nextSelection: number) {
+    pendingPosition.current = 'start'
+    setMode(nextMode)
+    setSelection(nextSelection)
+    setActiveVerseIndex(0)
+  }
+
+  function movePrevious() {
+    if (activeVerseIndex > 0) {
+      setActiveVerseIndex(index => index - 1)
+      return
+    }
+    if (selection > 1) {
+      pendingPosition.current = 'end'
+      setSelection(value => value - 1)
+    }
+  }
+
+  function moveNext() {
+    if (activeVerseIndex < verses.length - 1) {
+      setActiveVerseIndex(index => index + 1)
+      return
+    }
+    if (selection < NAVIGATION_LIMITS[mode]) {
+      pendingPosition.current = 'start'
+      setSelection(value => value + 1)
+    }
+  }
+
+  function chooseScript(nextScript: ScriptMode) {
+    setScript(nextScript)
+    savePreferences(nextScript, showMeaning)
+  }
+
+  function toggleMeaning() {
+    setShowMeaning(current => {
+      savePreferences(script, !current)
+      return !current
+    })
+  }
 
   async function submitSearch(event: React.FormEvent) {
     event.preventDefault()
@@ -188,8 +286,6 @@ export default function ReadPage() {
         `/api/quran/search?q=${encodeURIComponent(query)}&translations=131`,
       )
       setSearchResults(payload.data)
-      setSource(payload.source)
-      setWarnings(payload.warnings)
     } catch (searchError) {
       setError(searchError instanceof Error ? searchError.message : 'Search failed.')
     } finally {
@@ -197,207 +293,293 @@ export default function ReadPage() {
     }
   }
 
+  function openSearchResult(verseKey: string) {
+    const [chapterNumber, ayahNumber] = verseKey.split(':').map(Number)
+    if (!chapterNumber || !ayahNumber) return
+
+    if (mode === 'chapter' && selection === chapterNumber) {
+      const verseIndex = verses.findIndex(verse => verse.verseNumber === ayahNumber)
+      if (verseIndex >= 0) setActiveVerseIndex(verseIndex)
+    } else {
+      pendingPosition.current = ayahNumber
+      setMode('chapter')
+      setSelection(chapterNumber)
+    }
+    setSearchResults(null)
+    setSearchQuery('')
+  }
+
   return (
     <div className={styles.page}>
-      <section className={styles.hero}>
+      <header className={styles.focusHeader}>
         <div>
-          <span className={styles.eyebrow}>Verified Qur’an reader</span>
-          <h1>Read with clarity and context</h1>
-          <p>
-            Move by sūrah, juz, page, hizb or rub. Switch scripts, hear individual
-            words where available, and use official visual Tajweed rendering.
-          </p>
+          <span>Hifdh reader</span>
+          <h1>One āyah at a time</h1>
+          <p>Listen, follow, repeat, then practise from memory.</p>
         </div>
-        <BookOpen size={42} aria-hidden="true" />
-      </section>
-
-      <form className={styles.search} onSubmit={submitSearch}>
-        <Search size={18} aria-hidden="true" />
-        <input
-          value={searchQuery}
-          onChange={event => setSearchQuery(event.target.value)}
-          placeholder="Search Arabic, translation, chapter or theme"
-          aria-label="Search the Qur’an"
-        />
-        <button type="submit" disabled={searching || searchQuery.trim().length < 2}>
-          {searching ? 'Searching…' : 'Search'}
-        </button>
-      </form>
-
-      {searchResults && (
-        <section className={styles.searchResults}>
-          <div className={styles.sectionHeading}>
-            <div>
-              <span>Search results</span>
-              <h2>{searchResults.total} matches for “{searchResults.query}”</h2>
-            </div>
-            <button type="button" onClick={() => setSearchResults(null)}>
-              Close
-            </button>
-          </div>
-          {searchResults.results.map(result => (
-            <article key={result.verseKey} className={styles.searchResult}>
-              <Link href={`/recite?surah=${result.verseKey.split(':')[0]}&ayah=${result.verseKey.split(':')[1]}`}>
-                {result.chapterName || 'Qur’an'} · {result.verseKey}
-              </Link>
-              <p className={styles.arabic} lang="ar" dir="rtl" translate="no">
-                {result.text}
-              </p>
-              {result.translation && <p translate="no">{result.translation}</p>}
-            </article>
-          ))}
-        </section>
-      )}
-
-      <section className={styles.controls} aria-label="Reader controls">
-        <div className={styles.controlGroup}>
-          <label htmlFor="navigation-mode">Navigate by</label>
-          <select
-            id="navigation-mode"
-            value={mode}
-            onChange={event => {
-              setMode(event.target.value as NavigationMode)
-              setSelection(1)
-            }}
+        {activeVerse && (
+          <Link
+            className={styles.primaryPractice}
+            href={`/recite?surah=${activeVerse.chapterId}&ayah=${activeVerse.verseNumber}`}
           >
-            <option value="chapter">Sūrah</option>
-            <option value="juz">Juz</option>
-            <option value="page">Page</option>
-            <option value="hizb">Hizb</option>
-            <option value="rub">Rub el Hizb</option>
-          </select>
-        </div>
-        <div className={styles.controlGroup}>
-          <label htmlFor="navigation-selection">
-            {mode === 'chapter' ? 'Sūrah' : mode === 'rub' ? 'Rub' : mode}
-          </label>
+            <Volume2 size={17} aria-hidden="true" />
+            Practise this āyah
+          </Link>
+        )}
+      </header>
+
+      <section className={styles.focusControls} aria-label="Hifdh reader controls">
+        <label className={styles.surahPicker}>
+          <span>Sūrah</span>
           <select
-            id="navigation-selection"
-            value={selection}
-            onChange={event => setSelection(Number(event.target.value))}
+            value={activeChapter?.id ?? selection}
+            onChange={event => changeSelection('chapter', Number(event.target.value))}
+            aria-label="Choose a surah"
           >
-            {Array.from({ length: NAVIGATION_LIMITS[mode] }, (_, index) => index + 1).map(
-              value => (
-                <option key={value} value={value}>
-                  {mode === 'chapter'
-                    ? `${value}. ${chapters.find(item => item.id === value)?.nameSimple ?? 'Sūrah'}`
-                    : value}
-                </option>
-              ),
-            )}
+            {chapters.map(chapter => (
+              <option key={chapter.id} value={chapter.id}>
+                {chapter.id}. {chapter.nameSimple}
+              </option>
+            ))}
           </select>
-        </div>
-        <div className={styles.scriptTabs} aria-label="Qur’an script">
-          {(['uthmani', 'indopak', 'tajweed'] as const).map(value => (
+        </label>
+
+        <label className={styles.ayahPicker}>
+          <span>Āyah</span>
+          <select
+            value={activeVerseIndex}
+            onChange={event => setActiveVerseIndex(Number(event.target.value))}
+            aria-label="Choose an ayah"
+            disabled={verses.length === 0}
+          >
+            {verses.map((verse, index) => (
+              <option key={verse.verseKey} value={index}>
+                {verse.verseNumber} of {verses.length}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <div className={styles.scriptTabs} aria-label="Qur’an display">
+          {([
+            ['uthmani', 'Uthmani'],
+            ['indopak', 'Indo-Pak'],
+            ['tajweed', 'Tajweed'],
+          ] as const).map(([value, label]) => (
             <button
               key={value}
               type="button"
               className={script === value ? styles.activeTab : ''}
-              onClick={() => setScript(value)}
+              onClick={() => chooseScript(value)}
+              aria-pressed={script === value}
             >
-              {value === 'uthmani'
-                ? 'Uthmani'
-                : value === 'indopak'
-                  ? 'Indo-Pak'
-                  : 'Tajweed'}
+              {value === 'tajweed' && <Sparkles size={14} aria-hidden="true" />}
+              {label}
             </button>
           ))}
         </div>
-      </section>
 
-      <section className={styles.readerHeader}>
-        <div>
-          <span>{mode === 'chapter' ? `Sūrah ${selection}` : `${mode} ${selection}`}</span>
-          <h2>
-            {currentChapter
-              ? `${currentChapter.nameSimple} · ${currentChapter.nameTranslated}`
-              : `${verses.length} āyāt`}
-          </h2>
-        </div>
-        <button type="button" onClick={loadVerses}>
-          <RotateCcw size={15} aria-hidden="true" /> Retry
+        <button
+          type="button"
+          className={`${styles.meaningToggle} ${showMeaning ? styles.toggleActive : ''}`}
+          onClick={toggleMeaning}
+          aria-pressed={showMeaning}
+        >
+          <Languages size={15} aria-hidden="true" />
+          Meaning
         </button>
       </section>
 
-      {source && (
-        <aside className={source.degraded ? styles.degraded : styles.source}>
-          <strong>{source.degraded ? 'Fallback mode' : 'Verified source'}</strong>
-          <span>{source.label}</span>
-          <Link href="/sources">Sources and limitations</Link>
-        </aside>
-      )}
+      <div className={styles.progressTrack} aria-label={`${progress}% through this selection`}>
+        <span style={{ width: `${progress}%` }} />
+      </div>
+
       {warnings.map(warning => (
         <p key={warning} className={styles.warning}>{warning}</p>
       ))}
       {script === 'tajweed' && !tajweedAvailable && !loading && (
         <p className={styles.warning}>
-          Official Tajweed font data is unavailable in local fallback mode. Uthmani
-          text is shown until Quran Foundation credentials are configured.
+          Tajweed colours are temporarily unavailable. The verified Uthmani text is
+          shown instead.
         </p>
       )}
       {error && <div className={styles.error}>{error}</div>}
-      {loading && <div className={styles.loading}>Loading verified Qur’an text…</div>}
+      {loading && <div className={styles.loading}>Preparing your āyah…</div>}
 
-      {!loading && !error && (
-        <div className={styles.verses}>
-          {verses.map(verse => (
-            <article key={verse.verseKey} className={styles.verse}>
-              <div className={styles.verseMeta}>
-                <span>{verse.verseKey}</span>
-                <span>Juz {verse.juzNumber || '—'} · Page {verse.pageNumber || '—'}</span>
-              </div>
-              <div
-                className={`${styles.arabic} ${script === 'indopak' ? styles.indopak : ''}`}
-                lang="ar"
-                dir="rtl"
-                translate="no"
-              >
-                {script === 'tajweed' && tajweedAvailable && verse.words.length ? (
-                  <TajweedWords words={verse.words} />
-                ) : (
-                  scriptText(verse, script)
-                )}
-              </div>
-              {verse.words.length > 0 && script !== 'tajweed' && (
-                <div className={styles.wordAudio} dir="rtl">
-                  <span><Headphones size={14} aria-hidden="true" /> Tap a word to hear it</span>
-                  <div>
-                    {verse.words.map(word => (
-                      <WordButton key={word.location || word.id} word={word} />
-                    ))}
-                  </div>
-                </div>
+      {!loading && !error && activeVerse && (
+        <main className={styles.focusWorkspace}>
+          <div className={styles.contextRow}>
+            <div>
+              <span>
+                {activeChapter?.nameSimple ?? `Sūrah ${activeVerse.chapterId}`}
+              </span>
+              <strong>
+                Āyah {activeVerse.verseNumber}
+                <small> · Juz {activeVerse.juzNumber || '—'}</small>
+              </strong>
+            </div>
+            <span>{activeVerseIndex + 1} / {verses.length}</span>
+          </div>
+
+          <article className={styles.ayahCanvas}>
+            <div
+              className={`${styles.arabic} ${script === 'indopak' ? styles.indopak : ''}`}
+              lang="ar"
+              dir="rtl"
+              translate="no"
+            >
+              {script === 'tajweed' && tajweedAvailable && activeVerse.words.length ? (
+                <TajweedWords words={activeVerse.words} />
+              ) : (
+                scriptText(activeVerse, script)
               )}
-              {verse.translations.map(translation => (
-                <div key={`${verse.verseKey}-${translation.resourceId}`} className={styles.translation}>
-                  <span>{translation.resourceName || 'Translation'}</span>
-                  <p translate="no">{translation.text}</p>
-                </div>
-              ))}
-              {verse.tafsirs.map(tafsir => (
-                <details key={`${verse.verseKey}-${tafsir.resourceId}`} className={styles.tafsir}>
-                  <summary>{tafsir.resourceName || 'Tafsir'}</summary>
-                  <p translate="no">{tafsir.text}</p>
-                </details>
-              ))}
-              <div className={styles.verseActions}>
-                <Link href={`/recite?surah=${verse.chapterId}&ayah=${verse.verseNumber}`}>
-                  <Volume2 size={15} aria-hidden="true" /> Practise this āyah
-                </Link>
-              </div>
-            </article>
-          ))}
-        </div>
+            </div>
+
+            {script === 'tajweed' && (
+              <details className={styles.tajweedHelp}>
+                <summary>Tajweed colour guide</summary>
+                <p>
+                  Colours mark supported rules such as madd, ghunnah, qalqalah,
+                  ikhfa and idgham. Keep the same reciter selected below while
+                  switching between display styles.
+                </p>
+              </details>
+            )}
+
+            <QuranAudioPlayer
+              compact
+              showFollowText={false}
+              showQueueControls={false}
+              title={`${activeChapter?.nameSimple ?? 'Qur’an'} · Āyah ${activeVerse.verseNumber}`}
+              verses={[
+                {
+                  surahId: activeVerse.chapterId,
+                  ayahNumber: activeVerse.verseNumber,
+                  text: activeVerse.textQpcHafs || activeVerse.textUthmani,
+                },
+              ]}
+            />
+
+            {showMeaning && activeVerse.translations.length > 0 && (
+              <section className={styles.meaning}>
+                <span>
+                  {activeVerse.translations[0].resourceName || 'English meaning'}
+                </span>
+                <p translate="no">{activeVerse.translations[0].text}</p>
+              </section>
+            )}
+          </article>
+
+          <nav className={styles.ayahNavigation} aria-label="Move between ayat">
+            <button type="button" onClick={movePrevious} disabled={!canMovePrevious}>
+              <ChevronLeft size={18} aria-hidden="true" />
+              <span>Previous</span>
+            </button>
+            <Link href={`/recite?surah=${activeVerse.chapterId}&ayah=${activeVerse.verseNumber}`}>
+              <Volume2 size={17} aria-hidden="true" />
+              Recite from memory
+            </Link>
+            <button type="button" onClick={moveNext} disabled={!canMoveNext}>
+              <span>Next āyah</span>
+              <ChevronRight size={18} aria-hidden="true" />
+            </button>
+          </nav>
+        </main>
       )}
 
-      <aside className={styles.tajweedNote}>
-        <strong>About Tajweed mode</strong>
-        <p>
-          Colours come from Quran Foundation’s official QCF Tajweed Mushaf rendering.
-          They are a reading aid. AyahNest does not claim to detect madd, ghunnah,
-          makhārij or other Tajweed correctness from your recording.
-        </p>
-      </aside>
+      <details className={styles.findPanel}>
+        <summary>
+          <Compass size={17} aria-hidden="true" />
+          Find another passage
+          <span>Search or browse by juz, page, hizb and rub</span>
+        </summary>
+        <div className={styles.findContent}>
+          <form className={styles.search} onSubmit={submitSearch}>
+            <Search size={17} aria-hidden="true" />
+            <input
+              value={searchQuery}
+              onChange={event => setSearchQuery(event.target.value)}
+              placeholder="Search the Qur’an"
+              aria-label="Search the Qur’an"
+            />
+            <button type="submit" disabled={searching || searchQuery.trim().length < 2}>
+              {searching ? 'Searching…' : 'Search'}
+            </button>
+          </form>
+
+          <div className={styles.browseControls}>
+            <label>
+              <span>Browse by</span>
+              <select
+                value={mode}
+                onChange={event =>
+                  changeSelection(event.target.value as NavigationMode, 1)
+                }
+              >
+                <option value="chapter">Sūrah</option>
+                <option value="juz">Juz</option>
+                <option value="page">Page</option>
+                <option value="hizb">Hizb</option>
+                <option value="rub">Rub el Hizb</option>
+              </select>
+            </label>
+            <label>
+              <span>{navigationLabel(mode)}</span>
+              <select
+                value={selection}
+                onChange={event => changeSelection(mode, Number(event.target.value))}
+              >
+                {Array.from(
+                  { length: NAVIGATION_LIMITS[mode] },
+                  (_, index) => index + 1,
+                ).map(value => (
+                  <option key={value} value={value}>
+                    {mode === 'chapter'
+                      ? `${value}. ${
+                          chapters.find(chapter => chapter.id === value)?.nameSimple ??
+                          'Sūrah'
+                        }`
+                      : value}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          {searchResults && (
+            <section className={styles.searchResults}>
+              <header>
+                <strong>{searchResults.total} results</strong>
+                <button type="button" onClick={() => setSearchResults(null)}>
+                  Close
+                </button>
+              </header>
+              {searchResults.results.map(result => (
+                <button
+                  key={result.verseKey}
+                  type="button"
+                  className={styles.searchResult}
+                  onClick={() => openSearchResult(result.verseKey)}
+                >
+                  <span>{result.chapterName || 'Qur’an'} · {result.verseKey}</span>
+                  <strong lang="ar" dir="rtl" translate="no">{result.text}</strong>
+                  {result.translation && <small translate="no">{result.translation}</small>}
+                </button>
+              ))}
+            </section>
+          )}
+        </div>
+      </details>
+
+      {source && (
+        <footer className={styles.sourceLine}>
+          <span>
+            {source.degraded ? 'Verified offline fallback' : 'Qur’an content from'}
+            {' '}{source.label}
+          </span>
+          <Link href="/sources">Sources and limitations</Link>
+        </footer>
+      )}
     </div>
   )
 }

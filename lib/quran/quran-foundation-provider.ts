@@ -175,7 +175,10 @@ export const quranFoundationProvider: QuranContentProvider = {
   isConfigured: isQuranFoundationConfigured,
 
   async listChapters(): Promise<QuranContentResult<QuranChapter[]>> {
-    const payload = await qfJson<JsonRecord>('/content/api/v4/chapters')
+    const payload = await qfJson<JsonRecord>(
+      '/content/api/v4/chapters',
+      new URLSearchParams({ language: 'en', per_page: '114' }),
+    )
     const chapters = Array.isArray(payload.chapters) ? payload.chapters : []
     return {
       data: chapters.map(value => {
