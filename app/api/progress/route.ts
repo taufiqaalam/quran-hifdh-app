@@ -4,6 +4,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { requestUser } from '@/lib/supabase/request-user'
+import { ownerAllowed, validProgress } from '@/lib/security/api-policy'
 
 interface AyahProgress {
   userId: string
@@ -68,7 +69,7 @@ export async function GET(req: NextRequest) {
   const userId = await requestUser(req)
   if (!userId) return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 })
   const requestedUser = searchParams.get('userId')
-  if (requestedUser !== null && requestedUser !== userId) return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 })
+  if (!ownerAllowed(userId, requestedUser ?? undefined)) return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 })
   const surahId = searchParams.get('surahId')
   const action = searchParams.get('action')
 
@@ -124,7 +125,8 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
     if (!body || typeof body !== 'object' || Array.isArray(body)) return NextResponse.json({ success: false, error: 'Invalid request' }, { status: 400 })
-    if (body.userId !== undefined && body.userId !== userId) return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 })
+    if (!ownerAllowed(userId, body.userId)) return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 })
+    if (!validProgress(body)) return NextResponse.json({ success: false, error: 'Invalid progress fields' }, { status: 400 })
     const { surahId, ayahNumber, status, accuracy, timesReviewed, session } = body
 
     if (session) {
