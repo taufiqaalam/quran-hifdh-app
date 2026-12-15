@@ -23,6 +23,7 @@ import {
   MIN_RECORDING_BYTES,
 } from '@/lib/recitation/recording'
 import { saveAyahProgress, addSession } from '@/lib/store'
+import { supabase } from '@/lib/supabase/client'
 import { recordReview } from '@/lib/review/store'
 import { trackEvent } from '@/lib/analytics/events'
 import InteractiveAyah, {
@@ -498,7 +499,16 @@ function ReciteContent() {
       formData.append('surahNumber', selectedSurah)
       formData.append('fromAyah', String(rangeStart))
       formData.append('toAyah', String(rangeEnd))
-      const res = await fetch('/api/transcribe', { method: 'POST', body: formData })
+      const session = supabase ? (await supabase.auth.getSession()).data.session : null
+      if (!session?.access_token) {
+        setError('Sign in to use automatic transcription. You can still practise without an account.')
+        return
+      }
+      const res = await fetch('/api/transcribe', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${session.access_token}` },
+        body: formData,
+      })
       const data = await res.json()
 
       if (!data.success || !data.text) {

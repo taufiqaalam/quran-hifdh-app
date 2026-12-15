@@ -3,6 +3,8 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
+import { requestUser } from '@/lib/supabase/request-user'
+import { ownerAllowed, validProgress } from '@/lib/security/api-policy'
 
 interface AyahProgress {
   userId: string
@@ -64,7 +66,10 @@ function getStreak(userId: string): number {
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url)
-  const userId = searchParams.get('userId') || 'default'
+  const userId = await requestUser(req)
+  if (!userId) return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 })
+  const requestedUser = searchParams.get('userId')
+  if (!ownerAllowed(userId, requestedUser ?? undefined)) return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 })
   const surahId = searchParams.get('surahId')
   const action = searchParams.get('action')
 
@@ -115,25 +120,30 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const userId = await requestUser(req)
+  if (!userId) return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 })
   try {
     const body = await req.json()
-    const { userId, surahId, ayahNumber, status, accuracy, timesReviewed, session } = body
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return NextResponse.json({ success: false, error: 'Invalid request' }, { status: 400 })
+    if (!ownerAllowed(userId, body.userId)) return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 })
+    if (!validProgress(body)) return NextResponse.json({ success: false, error: 'Invalid progress fields' }, { status: 400 })
+    const { surahId, ayahNumber, status, accuracy, timesReviewed, session } = body
 
     if (session) {
       // Create a session entry
       const s: Session = {
         id: nextSessionId++,
-        userId: userId || 'default',
+        userId: userId,
         date: new Date().toISOString(),
         durationMinutes: session.durationMinutes || 0,
         ayatReviewed: session.ayatReviewed || 0,
         avgAccuracy: session.avgAccuracy || 0,
       }
       sessionStore.push(s)
-      return NextResponse.json({ success: true, session: s, streak: getStreak(userId || 'default') })
+      return NextResponse.json({ success: true, session: s, streak: getStreak(userId) })
     }
 
-    if (!userId || !surahId || !ayahNumber) {
+    if (!Number.isInteger(surahId) || surahId < 1 || surahId > 114 || !Number.isInteger(ayahNumber) || ayahNumber < 1 || ayahNumber > 286) {
       return NextResponse.json({ success: false, error: 'Missing required fields' }, { status: 400 })
     }
 
@@ -155,7 +165,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, progress, streak: getStreak(userId) })
   } catch (error) {
     return NextResponse.json(
-      { success: false, error: error instanceof Error ? error.message : 'Failed' },
+      { success: false, error: 'Progress request failed' },
       { status: 500 }
     )
   }

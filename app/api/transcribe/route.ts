@@ -6,6 +6,9 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
+import { createClient } from '@supabase/supabase-js'
+import { requestUser } from '@/lib/supabase/request-user'
+import { quotaStatus as evaluateQuota } from '@/lib/security/api-policy'
 import {
   buildTranscriptionPrompt,
   readRecitationReference,
@@ -38,24 +41,27 @@ async function requestTranscription(
       Authorization: `Bearer ${apiKey}`,
     },
     body: openaiFormData,
+    signal: AbortSignal.timeout(45_000),
   })
 }
 
 export async function POST(req: NextRequest) {
+  const userId = await requestUser(req)
+  if (!userId) return NextResponse.json({ success: false, error: 'Sign in to use automatic transcription.' }, { status: 401 })
   const apiKey = process.env.OPENAI_API_KEY
 
   if (!apiKey) {
     return NextResponse.json(
-      { success: false, error: 'OPENAI_API_KEY not configured' },
+      { success: false, error: 'Transcription service unavailable' },
       { status: 500 }
     )
   }
 
   try {
     const formData = await req.formData()
-    const audioFile = formData.get('audio') as Blob | null
+    const audioFile = formData.get('audio')
 
-    if (!audioFile) {
+    if (!(audioFile instanceof Blob)) {
       return NextResponse.json(
         { success: false, error: 'No audio file provided' },
         { status: 400 }
@@ -73,6 +79,17 @@ export async function POST(req: NextRequest) {
         { status: 413 },
       )
     }
+
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+    if (!url || !serviceKey) return NextResponse.json({ success: false, error: 'Transcription service unavailable' }, { status: 503 })
+    const quotaClient = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
+    async function reserveQuota() {
+      const { data, error } = await quotaClient.rpc('reserve_transcription_quota', { p_user: userId })
+      return evaluateQuota(data, error)
+    }
+    const quotaStatus = await reserveQuota()
+    if (quotaStatus !== 200) return NextResponse.json({ success: false, error: quotaStatus === 429 ? 'Transcription limit reached. Try again later.' : 'Transcription service unavailable' }, { status: quotaStatus })
 
     const suppliedName = 'name' in audioFile && typeof audioFile.name === 'string'
       ? audioFile.name
@@ -95,6 +112,8 @@ export async function POST(req: NextRequest) {
         response.status,
         errorText,
       )) {
+        const fallbackQuota = await reserveQuota()
+        if (fallbackQuota !== 200) return NextResponse.json({ success: false, error: 'Transcription temporarily unavailable.' }, { status: fallbackQuota })
         response = await requestTranscription(
           apiKey,
           audioFile,
@@ -137,7 +156,7 @@ export async function POST(req: NextRequest) {
     })
   } catch (error) {
     return NextResponse.json(
-      { success: false, error: error instanceof Error ? error.message : 'Transcription failed' },
+      { success: false, error: 'Transcription failed' },
       { status: 500 }
     )
   }

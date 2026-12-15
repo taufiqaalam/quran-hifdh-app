@@ -1,0 +1,7 @@
+{
+  "git": {
+    "deploymentEnabled": {
+      "security/api-auth-and-quota": false
+    }
+  }
+}
