@@ -8,6 +8,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { requestUser } from '@/lib/supabase/request-user'
+import { quotaStatus as evaluateQuota } from '@/lib/security/api-policy'
 import {
   buildTranscriptionPrompt,
   readRecitationReference,
@@ -85,8 +86,7 @@ export async function POST(req: NextRequest) {
     const quotaClient = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
     async function reserveQuota() {
       const { data, error } = await quotaClient.rpc('reserve_transcription_quota', { p_user: userId })
-      if (error || typeof data !== 'boolean') return 503
-      return data ? 200 : 429
+      return evaluateQuota(data, error)
     }
     const quotaStatus = await reserveQuota()
     if (quotaStatus !== 200) return NextResponse.json({ success: false, error: quotaStatus === 429 ? 'Transcription limit reached. Try again later.' : 'Transcription service unavailable' }, { status: quotaStatus })
